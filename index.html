@@ -195,7 +195,7 @@
       padding: 14px 16px;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
     }
-    .display-meta { font-size: 13px; color: var(--muted); min-height: 18px; display: flex; justify-content: space-between; font-weight: 500; }
+    .display-meta { font-size: 13px; color: var(--muted); min-height: 18px; display: flex; justify-content: space-between; font-weight: 500; gap: 8px; }
     .display-expr { font-size: 14px; color: #334155; text-align: right; min-height: 20px; margin-top: 4px; word-break: break-all; font-weight: 500; }
     .display-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; gap: 8px; }
     .display-tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #e2e8f0; color: #334155; white-space: nowrap; }
@@ -555,6 +555,19 @@
     </div>
   </div>
 
+  <!-- Modale Règlement combiné (double -) -->
+  <div id="splitDebtModal" class="modal-overlay" onclick="handleOverlayClick(event, 'splitDebtModal')">
+    <div class="modal" role="dialog" aria-modal="true">
+      <h2 style="color: var(--dette);">Qui règle la dette ?</h2>
+      <div id="splitDebtSummary" class="tx-sub" style="font-size:13px;color:#334155;font-weight:600;"></div>
+      <div id="splitClientsList" class="cancel-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" onclick="closeSplitDebtModal()">Annuler</button>
+        <button type="button" class="btn-modal-save" style="background: var(--dette);" onclick="saveSplitDebt('')">Sans nom</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast"></div>
 
   <script>
@@ -581,6 +594,7 @@
     };
 
     let managerSignupMode = false;
+    let pendingSplit = null;
 
     let state = {
       action: null,
@@ -843,11 +857,29 @@
 
     function getCalcState() {
       const raw = state.expr || "";
-      if (!raw) return { mode: "pay", value: 0, payAmount: 0, hasOperator: false };
-      if (raw.includes("-")) {
-        const idx = raw.lastIndexOf("-");
-        const leftPart = raw.slice(0, idx).trim();
-        const rightPart = raw.slice(idx + 1).trim();
+      if (!raw) return { mode: "pay", value: 0, payAmount: 0, hasOperator: false, isSplitDebt: false };
+
+      const parts = raw.split("-");
+      if (parts.length === 3) {
+        const received = evalAddMul(parts[0]);
+        const debtPaid = evalAddMul(parts[1]);
+        const purchase = evalAddMul(parts[2]);
+        const diff = received - debtPaid - purchase;
+        return {
+          mode: diff >= 0 ? "change" : "missing",
+          value: Math.abs(diff),
+          payAmount: debtPaid + purchase,
+          received,
+          debtPaid,
+          purchase,
+          hasOperator: true,
+          isSplitDebt: true
+        };
+      }
+
+      if (parts.length === 2) {
+        const leftPart = parts[0].trim();
+        const rightPart = parts[1].trim();
         const leftVal = evalAddMul(leftPart);
         const rightVal = evalAddMul(rightPart);
         const leftIsBasket = leftPart.includes("+") || leftPart.includes("*");
@@ -857,10 +889,11 @@
         else if (rightIsBasket && !leftIsBasket) { receivedAmount = leftVal; payAmount = rightVal; }
         else { payAmount = Math.min(leftVal, rightVal); receivedAmount = Math.max(leftVal, rightVal); }
         const diff = receivedAmount - payAmount;
-        return { mode: diff >= 0 ? "change" : "missing", value: Math.abs(diff), payAmount, hasOperator: true };
+        return { mode: diff >= 0 ? "change" : "missing", value: Math.abs(diff), payAmount, hasOperator: true, isSplitDebt: false };
       }
+
       const total = evalAddMul(raw);
-      return { mode: "pay", value: total, payAmount: total, hasOperator: raw.includes("+") || raw.includes("*") };
+      return { mode: "pay", value: total, payAmount: total, hasOperator: raw.includes("+") || raw.includes("*"), isSplitDebt: false };
     }
 
     function formatExprPretty(raw) { return raw.replace(/\*/g, " × ").replace(/\+/g, " + ").replace(/-/g, " - "); }
@@ -875,9 +908,14 @@
 
     function appendOperator(op) {
       if (!state.expr) return;
-      if (/[+\-*]$/.test(state.expr)) state.expr = state.expr.slice(0, -1) + op;
-      else {
-        if (op === "-" && state.expr.includes("-")) { showToast("Utilisez = ou C avant un nouveau calcul"); return; }
+      if (/[+\-*]$/.test(state.expr)) {
+        state.expr = state.expr.slice(0, -1) + op;
+      } else {
+        const minusCount = (state.expr.match(/-/g) || []).length;
+        if (op === "-" && minusCount >= 2) {
+          showToast("Max 2 signes - (Remis - Dette - Achat)");
+          return;
+        }
         state.expr += op;
       }
       updateUI();
@@ -895,6 +933,7 @@
     function evaluateEquals() {
       const calc = getCalcState();
       if (calc.mode === "pay") state.expr = calc.value > 0 ? String(calc.value) : "";
+      else if (calc.isSplitDebt) showToast(`Dette ${formatCFA(calc.debtPaid)} F + Achat ${formatCFA(calc.purchase)} F • ${calc.mode === "change" ? "À rendre" : "Manque"} ${formatCFA(calc.value)} F`);
       else showToast(`${calc.mode === "change" ? "À rendre" : "Manque"} : ${formatCFA(calc.value)} F`);
       updateUI();
     }
@@ -980,10 +1019,81 @@
       closeCancelModal();
     }
 
+    function openSplitDebtModal(calc) {
+      pendingSplit = calc;
+      document.getElementById("splitDebtSummary").textContent =
+        `Règlement dette : ${formatCFA(calc.debtPaid)} F  •  Achat du jour : ${formatCFA(calc.purchase)} F`;
+      const debtors = state.clients.filter(c => c.debt >= calc.debtPaid && c.debt > 0);
+      const list = document.getElementById("splitClientsList");
+      list.innerHTML = debtors.length === 0
+        ? `<div class="tx-sub">Aucun client avec une dette ≥ ${formatCFA(calc.debtPaid)} F.</div>`
+        : debtors.map(c => `
+            <button type="button" class="cancel-option" onclick="saveSplitDebt('${c.id}')">
+              <div><strong>${c.name}</strong><div class="cancel-option-meta">Dette actuelle : ${formatCFA(c.debt)} F</div></div>
+              <span class="cancel-option-amount" style="color:var(--dette);">− ${formatCFA(calc.debtPaid)} F</span>
+            </button>
+          `).join("");
+      document.getElementById("splitDebtModal").classList.add("open");
+    }
+
+    function closeSplitDebtModal() {
+      pendingSplit = null;
+      document.getElementById("splitDebtModal").classList.remove("open");
+    }
+
+    function saveSplitDebt(clientId) {
+      if (!pendingSplit) return;
+      const { debtPaid, purchase } = pendingSplit;
+      const session = getSession();
+      const now = new Date().toISOString();
+      const client = clientId ? state.clients.find(c => c.id === clientId) : null;
+
+      if (debtPaid > 0) {
+        if (client) client.debt = Math.max(0, client.debt - debtPaid);
+        state.transactions.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : "d_" + Date.now(),
+          type: "REGLEMENT_DETTE",
+          amount: debtPaid,
+          client_id: client ? client.id : null,
+          client_name: client ? client.name : "Client non précisé",
+          status: "valide",
+          synced: false,
+          created_by_name: session?.name || "Inconnu",
+          created_at: now,
+          cancelled_at: null
+        });
+      }
+
+      if (purchase > 0) {
+        state.transactions.unshift({
+          id: crypto.randomUUID ? crypto.randomUUID() : "v_" + (Date.now() + 1),
+          type: "VENTE_ESPECES",
+          amount: purchase,
+          client_id: null,
+          client_name: null,
+          status: "valide",
+          synced: false,
+          created_by_name: session?.name || "Inconnu",
+          created_at: now,
+          cancelled_at: null
+        });
+      }
+
+      state.expr = "";
+      state.clientId = null;
+      saveState();
+      renderClients();
+      setDefaultCashAction();
+      closeSplitDebtModal();
+      showToast(`Enregistré : Dette ${formatCFA(debtPaid)} F + Achat ${formatCFA(purchase)} F`);
+      if (navigator.onLine) syncToSupabase(true);
+    }
+
     function handleOverlayClick(e, modalId) {
       if (e.target.id === modalId) {
         if (modalId === "creditModal") closeCreditModal();
         if (modalId === "cancelModal") closeCancelModal();
+        if (modalId === "splitDebtModal") closeSplitDebtModal();
       }
     }
 
@@ -1087,15 +1197,34 @@
       const hint = document.getElementById("stepHint");
       const cLabel = document.getElementById("selectedClientLabel");
       const selectedClient = state.clients.find(c => c.id === state.clientId) || null;
-      if (!state.action) { hint.textContent = "1. Choisissez une action"; cLabel.textContent = ""; }
-      else if (state.action === "REGLEMENT_DETTE" && !selectedClient) { hint.textContent = "Règlement Dette → choisissez un client"; cLabel.textContent = ""; }
-      else { hint.textContent = ACTION_LABELS[state.action]; cLabel.textContent = selectedClient ? `${selectedClient.name} (dette : ${formatCFA(selectedClient.debt)} F)` : ""; }
+      if (calc.isSplitDebt) {
+        hint.textContent = `Règl. ${formatCFA(calc.debtPaid)} F • Achat ${formatCFA(calc.purchase)} F`;
+        cLabel.textContent = "Double -";
+      } else if (!state.action) {
+        hint.textContent = "1. Choisissez une action";
+        cLabel.textContent = "";
+      } else if (state.action === "REGLEMENT_DETTE" && !selectedClient) {
+        hint.textContent = "Règlement Dette → choisissez un client";
+        cLabel.textContent = "";
+      } else {
+        hint.textContent = ACTION_LABELS[state.action];
+        cLabel.textContent = selectedClient ? `${selectedClient.name} (dette : ${formatCFA(selectedClient.debt)} F)` : "";
+      }
 
-      const isOverpay = Boolean(state.action === "REGLEMENT_DETTE" && selectedClient && calc.payAmount > selectedClient.debt);
+      const isOverpay = Boolean(!calc.isSplitDebt && state.action === "REGLEMENT_DETTE" && selectedClient && calc.payAmount > selectedClient.debt);
       const confirmBtn = document.getElementById("confirmBtn");
       confirmBtn.classList.toggle("overpay", isOverpay);
-      confirmBtn.disabled = !Boolean(state.action && calc.payAmount > 0 && (state.action !== "REGLEMENT_DETTE" || (selectedClient && !isOverpay)));
-      confirmBtn.textContent = isOverpay ? `Dépasse la dette (${formatCFA(selectedClient.debt)} F max)` : calc.payAmount > 0 ? `Confirmer • ${formatCFA(calc.payAmount)} F` : "Confirmer";
+      confirmBtn.disabled = !Boolean(
+        (calc.isSplitDebt && calc.debtPaid > 0) ||
+        (state.action && calc.payAmount > 0 && (state.action !== "REGLEMENT_DETTE" || (selectedClient && !isOverpay)))
+      );
+      confirmBtn.textContent = isOverpay
+        ? `Dépasse la dette (${formatCFA(selectedClient.debt)} F max)`
+        : calc.isSplitDebt && calc.debtPaid > 0
+          ? `Choisir client • Dette ${formatCFA(calc.debtPaid)} F`
+          : calc.payAmount > 0
+            ? `Confirmer • ${formatCFA(calc.payAmount)} F`
+            : "Confirmer";
 
       renderHistory();
       updateSyncBadge();
@@ -1103,6 +1232,11 @@
 
     function confirmTransaction() {
       const calc = getCalcState();
+      if (calc.isSplitDebt && calc.debtPaid > 0) {
+        openSplitDebtModal(calc);
+        return;
+      }
+
       if (calc.payAmount <= 0 || !state.action) return;
       const amount = calc.payAmount;
       const client = state.clients.find(c => c.id === state.clientId) || null;
