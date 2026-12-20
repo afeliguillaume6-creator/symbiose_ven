@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Symbiose VEN — Hors-ligne</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --header: #0f172a;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --cash: #047857;
+      --credit: #b45309;
+      --dette: #4338ca;
+      --danger: #b91c1c;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .hidden { display: none !important; }
+
+    /* Auth */
+    .auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 20px;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .auth-brand { font-size: 20px; font-weight: 800; color: var(--header); display: flex; align-items: center; gap: 8px; }
+    .auth-sub { font-size: 13px; color: var(--muted); margin: 0; }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 10px;
+    }
+    .auth-tab {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 8px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .auth-tab.active { background: var(--header); color: #ffffff; }
+    .auth-form { display: flex; flex-direction: column; gap: 12px; }
+    .auth-btn {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      background: var(--header);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .auth-links { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; }
+    .auth-link {
+      background: none;
+      border: none;
+      padding: 0;
+      color: var(--dette);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+    .auth-error, .auth-info {
+      display: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 8px;
+    }
+    .auth-error.show { display: block; color: var(--danger); background: #fee2e2; }
+    .auth-info.show { display: block; color: #166534; background: #dcfce7; }
+    .code-input { text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-align: center; }
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 78px !important; }
+    .pw-toggle {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--header);
+      color: #f8fafc;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+      gap: 8px;
+    }
+    .brand { font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px; font-size: 15px; }
+    .badge-role {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      font-weight: 700;
+      max-width: 100px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .badge-role.manager { background: rgba(99, 102, 241, 0.28); color: #c7d2fe; }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .sync-btn, .icon-link-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 99px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .icon-link-btn.pro { background: #312e81; border-color: #4f46e5; color: #e0e7ff; }
+    .icon-link-btn.logout { background: transparent; color: #cbd5e1; }
+    .sync-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+      background: #22c55e;
+    }
+    .sync-dot.pending { background: #f59e0b; }
+    .sync-dot.offline { background: #ef4444; }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .display {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .display-meta { font-size: 13px; color: var(--muted); min-height: 18px; display: flex; justify-content: space-between; font-weight: 500; }
+    .display-expr { font-size: 14px; color: #334155; text-align: right; min-height: 20px; margin-top: 4px; word-break: break-all; font-weight: 500; }
+    .display-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 4px; gap: 8px; }
+    .display-tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+    .display-tag.pay { background: #e0f2fe; color: #0369a1; }
+    .display-tag.change { background: #dcfce7; color: #166534; }
+    .display-tag.missing { background: #fee2e2; color: #991b1b; }
+    .display-amount { font-size: 36px; font-weight: 800; text-align: right; letter-spacing: -0.5px; color: var(--text); }
+    .display-amount.change { color: #047857; }
+    .display-amount.missing { color: #b91c1c; }
+
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .action-btn {
+      border: 2px solid transparent;
+      border-radius: 12px;
+      padding: 14px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      cursor: pointer;
+      transition: transform 0.08s, box-shadow 0.15s;
+    }
+    .action-btn:active { transform: scale(0.98); }
+    .action-btn.active { border-color: #0f172a; box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.18); }
+    .btn-cash { background: var(--cash); }
+    .btn-credit { background: var(--credit); }
+    .btn-dette { background: var(--dette); }
+    .btn-annuler { background: var(--danger); }
+
+    .clients-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 10px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    }
+    .clients-panel.visible { display: block; }
+    .clients-title { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+    .clients-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .clients-empty { grid-column: 1 / -1; font-size: 12px; color: var(--muted); padding: 10px 4px; text-align: center; }
+    .client-btn {
+      text-align: left;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .client-btn.active { border-color: var(--dette); background: #eef2ff; }
+    .client-debt { display: block; font-size: 11px; color: #b45309; font-weight: 700; margin-top: 2px; }
+
+    .quick-amounts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .quick-btn {
+      padding: 10px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: #334155;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .quick-btn:active { background: #e2e8f0; }
+
+    .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .key {
+      padding: 15px 6px;
+      font-size: 21px;
+      font-weight: 700;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .key:active { background: #e2e8f0; }
+    .key-clear { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+    .key-op, .key-op-minus { background: #e2e8f0; color: #0f172a; border-color: #cbd5e1; }
+    .key-eq { background: #0f172a; color: #ffffff; border-color: #0f172a; }
+
+    .confirm-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      border: none;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.16);
+    }
+    .confirm-btn:disabled { background: #cbd5e1; color: #64748b; box-shadow: none; cursor: not-allowed; }
+    .confirm-btn.overpay { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; box-shadow: none; }
+
+    .history { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .tx-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+    .tx-item.annule { opacity: 0.5; text-decoration: line-through; }
+    .tx-sub { font-size: 11px; color: var(--muted); }
+
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+    }
+    .modal h2 { margin: 0; font-size: 18px; color: var(--credit); }
+    .modal h2.danger-title { color: var(--danger); }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
+    .field input {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+    }
+    .field input:focus { border-color: var(--header); background: #ffffff; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip { padding: 6px 10px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface-alt); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .cancel-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
+    .cancel-option {
+      width: 100%;
+      text-align: left;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+    }
+    .cancel-option.selected { border-color: var(--danger); background: #fef2f2; }
+    .cancel-option-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .cancel-option-amount { font-weight: 800; white-space: nowrap; margin-left: 8px; }
+    .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .btn-modal-cancel { padding: 13px; border-radius: 10px; border: 1px solid var(--border-strong); background: #ffffff; color: #334155; font-weight: 700; cursor: pointer; }
+    .btn-modal-save { padding: 13px; border-radius: 10px; border: none; background: var(--credit); color: #ffffff; font-weight: 800; cursor: pointer; }
+    .btn-modal-danger { padding: 13px; border-radius: 10px; border: none; background: var(--danger); color: #ffffff; font-weight: 800; cursor: pointer; }
+    .btn-modal-danger:disabled { background: #cbd5e1; color: #64748b; cursor: not-allowed; }
+
+    #toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 50;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    }
+    #toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <!-- Écran de connexion -->
+  <section id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">SYMBIOSE <span class="badge-role">VEN</span></div>
+      <p class="auth-sub">Choisissez votre mode de connexion. Une seule connexion en ligne suffit pour utiliser l'application hors-ligne.</p>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tabEmployee" onclick="switchAuthTab('employee')">Employé</button>
+        <button type="button" class="auth-tab" id="tabManager" onclick="switchAuthTab('manager')">Gérant</button>
+      </div>
+
+      <div id="authError" class="auth-error"></div>
+      <div id="authInfo" class="auth-info"></div>
+
+      <!-- Employé -->
+      <form id="employeeForm" class="auth-form" onsubmit="handleEmployeeLogin(event)">
+        <div class="field">
+          <label for="inviteCode">Code d'accès (fourni par le gérant)</label>
+          <input id="inviteCode" class="code-input" type="text" placeholder="SYM-4829" autocomplete="off" required />
+        </div>
+        <div class="field">
+          <label for="employeeName">Votre prénom / nom</label>
+          <input id="employeeName" type="text" placeholder="Ex : Moussa" autocomplete="name" required />
+        </div>
+        <button id="employeeBtn" type="submit" class="auth-btn">Activer la caisse</button>
+      </form>
+
+      <!-- Gérant -->
+      <form id="managerForm" class="auth-form hidden" onsubmit="handleManagerSubmit(event)">
+        <div class="field">
+          <label for="managerEmail">E-mail du gérant</label>
+          <input id="managerEmail" type="email" placeholder="vous@exemple.com" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="managerPassword">Mot de passe</label>
+          <div class="pw-wrap">
+            <input id="managerPassword" type="password" placeholder="••••••••" autocomplete="current-password" minlength="6" required />
+            <button type="button" class="pw-toggle" onclick="togglePassword('managerPassword', this)">Afficher</button>
+          </div>
+        </div>
+        <button id="managerBtn" type="submit" class="auth-btn">Connexion Gérant</button>
+        <div class="auth-links">
+          <button type="button" id="toggleSignupBtn" class="auth-link" onclick="toggleManagerMode()">Créer un compte</button>
+          <button type="button" class="auth-link" onclick="handlePasswordReset()">Mot de passe oublié ?</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Application Caisse (POS) -->
+  <div id="appScreen" class="hidden">
+    <header>
+      <div class="brand">
+        SYMBIOSE <span id="roleBadge" class="badge-role">VEN</span>
+      </div>
+      <div class="header-actions">
+        <a id="ownerLink" class="icon-link-btn pro hidden" href="./owner.html">PRO</a>
+        <button class="sync-btn" onclick="syncToSupabase(false)">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncLabel">0 en attente</span>
+        </button>
+        <button class="icon-link-btn logout" onclick="logout()" title="Déconnexion">Quitter</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="display">
+        <div class="display-meta">
+          <span id="stepHint">Vente Espèces</span>
+          <span id="selectedClientLabel"></span>
+        </div>
+        <div id="exprDisplay" class="display-expr"></div>
+        <div class="display-row">
+          <span id="displayTag" class="display-tag pay">À payer</span>
+          <div id="displayAmountWrap" class="display-amount"><span id="amountDisplay">0</span> F</div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="action-btn btn-cash" data-type="VENTE_ESPECES" onclick="selectAction('VENTE_ESPECES', this)">Vente Espèces</button>
+        <button class="action-btn btn-credit" data-type="VENTE_CREDIT" onclick="openCreditModal()">Vente Crédit</button>
+        <button class="action-btn btn-dette" data-type="REGLEMENT_DETTE" onclick="selectAction('REGLEMENT_DETTE', this)">Règlement Dette</button>
+        <button class="action-btn btn-annuler" onclick="openCancelModal()">Annuler</button>
+      </div>
+
+      <div id="clientsPanel" class="clients-panel">
+        <div class="clients-title">2. Sélectionnez le client qui rembourse (dettes &gt; 0 F) :</div>
+        <div id="clientsGrid" class="clients-grid"></div>
+      </div>
+
+      <div class="quick-amounts">
+        <button class="quick-btn" onclick="setQuickAmount(500)">500 F</button>
+        <button class="quick-btn" onclick="setQuickAmount(1000)">1 000 F</button>
+        <button class="quick-btn" onclick="setQuickAmount(2000)">2 000 F</button>
+        <button class="quick-btn" onclick="setQuickAmount(5000)">5 000 F</button>
+      </div>
+
+      <div class="keypad">
+        <button class="key" onclick="appendDigit('7')">7</button>
+        <button class="key" onclick="appendDigit('8')">8</button>
+        <button class="key" onclick="appendDigit('9')">9</button>
+        <button class="key key-op" onclick="appendOperator('*')">×</button>
+
+        <button class="key" onclick="appendDigit('4')">4</button>
+        <button class="key" onclick="appendDigit('5')">5</button>
+        <button class="key" onclick="appendDigit('6')">6</button>
+        <button class="key key-op-minus" onclick="appendOperator('-')">-</button>
+
+        <button class="key" onclick="appendDigit('1')">1</button>
+        <button class="key" onclick="appendDigit('2')">2</button>
+        <button class="key" onclick="appendDigit('3')">3</button>
+        <button class="key key-op" onclick="appendOperator('+')">+</button>
+
+        <button class="key key-clear" onclick="clearAmount()">C</button>
+        <button class="key" onclick="appendDigit('0')">0</button>
+        <button class="key" onclick="backspace()">⌫</button>
+        <button class="key key-eq" onclick="evaluateEquals()">=</button>
+      </div>
+
+      <button id="confirmBtn" class="confirm-btn" onclick="confirmTransaction()" disabled>Confirmer</button>
+
+      <section class="history">
+        <div class="history-header">
+          <span>Dernières saisies (trace comptable)</span>
+          <span id="txCount">0</span>
+        </div>
+        <div id="historyList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Fenêtre Vente à Crédit -->
+  <div id="creditModal" class="modal-overlay" onclick="handleOverlayClick(event, 'creditModal')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="creditModalTitle">
+      <h2 id="creditModalTitle">Nouvelle vente à crédit</h2>
+      <div class="field">
+        <label for="creditClientName">Nom du client (optionnel si numéro saisi)</label>
+        <input id="creditClientName" type="text" list="clientsDatalist" placeholder="Ex : Sylla" autocomplete="off" />
+        <datalist id="clientsDatalist"></datalist>
+      </div>
+      <div class="field">
+        <label for="creditClientPhone">Numéro de téléphone (optionnel si nom saisi)</label>
+        <input id="creditClientPhone" type="tel" inputmode="tel" placeholder="Ex : 76 12 34 56" autocomplete="off" />
+      </div>
+      <div id="creditClientChips" class="chips"></div>
+      <div class="field">
+        <label for="creditAmount">Montant (FCFA)</label>
+        <input id="creditAmount" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex : 2000" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" onclick="closeCreditModal()">Annuler</button>
+        <button type="button" class="btn-modal-save" onclick="saveCreditModal()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fenêtre Annuler une opération -->
+  <div id="cancelModal" class="modal-overlay" onclick="handleOverlayClick(event, 'cancelModal')">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="cancelModalTitle">
+      <h2 id="cancelModalTitle" class="danger-title">Annuler une opération</h2>
+      <div id="cancelList" class="cancel-list"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" onclick="closeCancelModal()">Fermer</button>
+        <button type="button" id="confirmCancelBtn" class="btn-modal-danger" onclick="confirmCancelModal()" disabled>Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const SUPABASE_URL = "https://ocgqzpezzlqfyhyzfncp.supabase.co";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HJzY-AtDpqo86a_v0mQSsw_WRodq816";
+    const SUPABASE_CLIENTS_TABLE = "clients";
+    const SUPABASE_TX_TABLE = "transactions";
+
+    const STORAGE_KEY_TX = "symbiose_ven_transactions_v1";
+    const STORAGE_KEY_CLIENTS = "symbiose_ven_clients_v1";
+    const SESSION_KEY = "symbiose_auth_session_v1";
+
+    const DEFAULT_CLIENTS = [
+      { id: "c1", name: "Boutique Médina", phone: "", debt: 0, synced: false, created_at: new Date().toISOString() },
+      { id: "c2", name: "Éts Traoré", phone: "", debt: 0, synced: false, created_at: new Date().toISOString() },
+      { id: "c3", name: "Alimentation Djoliba", phone: "", debt: 0, synced: false, created_at: new Date().toISOString() },
+      { id: "c4", name: "Moussa K.", phone: "", debt: 0, synced: false, created_at: new Date().toISOString() }
+    ];
+
+    const ACTION_LABELS = {
+      VENTE_ESPECES: "Vente Espèces",
+      VENTE_CREDIT: "Vente Crédit",
+      REGLEMENT_DETTE: "Règlement Dette"
+    };
+
+    let managerSignupMode = false;
+
+    let state = {
+      action: null,
+      clientId: null,
+      expr: "",
+      selectedCancelId: null,
+      transactions: JSON.parse(localStorage.getItem(STORAGE_KEY_TX) || "[]"),
+      clients: JSON.parse(localStorage.getItem(STORAGE_KEY_CLIENTS) || JSON.stringify(DEFAULT_CLIENTS))
+    };
+
+    state.clients = state.clients.map(c => ({
+      ...c,
+      phone: c.phone || "",
+      synced: typeof c.synced === "boolean" ? c.synced : false,
+      created_at: c.created_at || new Date().toISOString()
+    }));
+
+    function translateAuthError(msg) {
+      const m = String(msg || "").toLowerCase();
+      if (m.includes("invalid login credentials")) return "E-mail ou mot de passe incorrect.";
+      if (m.includes("email not confirmed")) return "Adresse e-mail non confirmée. Vérifiez votre boîte mail.";
+      if (m.includes("user already registered") || m.includes("already been registered")) return "Un compte existe déjà avec cet e-mail.";
+      if (m.includes("password should be at least")) return "Le mot de passe doit contenir au moins 6 caractères.";
+      if (m.includes("rate limit") || m.includes("too many requests")) return "Trop de tentatives. Patientez quelques instants.";
+      if (m.includes("anonymous sign-ins are disabled")) return "Activez « Allow anonymous sign-ins » dans Supabase Authentication.";
+      if (m.includes("invalid email") || m.includes("unable to validate email")) return "Adresse e-mail invalide.";
+      return msg || "Erreur de connexion.";
+    }
+
+    function togglePassword(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      btn.textContent = isHidden ? "Masquer" : "Afficher";
+    }
+
+    function showAuthError(msg) { hideAuthInfo(); const el = document.getElementById("authError"); el.textContent = msg; el.classList.add("show"); }
+    function hideAuthError() { const el = document.getElementById("authError"); el.textContent = ""; el.classList.remove("show"); }
+    function showAuthInfo(msg) { hideAuthError(); const el = document.getElementById("authInfo"); el.textContent = msg; el.classList.add("show"); }
+    function hideAuthInfo() { const el = document.getElementById("authInfo"); el.textContent = ""; el.classList.remove("show"); }
+
+    function toggleManagerMode() {
+      hideAuthError(); hideAuthInfo();
+      managerSignupMode = !managerSignupMode;
+      document.getElementById("managerBtn").textContent = managerSignupMode ? "Créer mon compte" : "Connexion Gérant";
+      document.getElementById("toggleSignupBtn").textContent = managerSignupMode ? "J'ai déjà un compte" : "Créer un compte";
+      document.getElementById("managerPassword").setAttribute("autocomplete", managerSignupMode ? "new-password" : "current-password");
+    }
+
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
+    }
+
+    function saveSession(data, extra = {}) {
+      const expiresAt = Date.now() + (Number(data.expires_in || 3600) - 60) * 1000;
+      const existing = getSession() || {};
+      const session = {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || existing.refresh_token || "",
+        expires_at: expiresAt,
+        email: data.user?.email || existing.email || "",
+        user_id: data.user?.id || existing.user_id || "",
+        role: extra.role || existing.role || "GERANT",
+        name: extra.name || existing.name || "",
+        device_id: extra.device_id || existing.device_id || (crypto.randomUUID ? crypto.randomUUID() : "dev_" + Date.now())
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      return session;
+    }
+
+    function clearSession() { localStorage.removeItem(SESSION_KEY); }
+
+    function switchAuthTab(mode) {
+      hideAuthError(); hideAuthInfo();
+      const isEmp = mode === "employee";
+      document.getElementById("tabEmployee").classList.toggle("active", isEmp);
+      document.getElementById("tabManager").classList.toggle("active", !isEmp);
+      document.getElementById("employeeForm").classList.toggle("hidden", !isEmp);
+      document.getElementById("managerForm").classList.toggle("hidden", isEmp);
+    }
+
+    function applySessionUI() {
+      const session = getSession();
+      const loggedIn = Boolean(session && session.access_token);
+
+      document.getElementById("authScreen").classList.toggle("hidden", loggedIn);
+      document.getElementById("appScreen").classList.toggle("hidden", !loggedIn);
+
+      if (loggedIn) {
+        const badge = document.getElementById("roleBadge");
+        const ownerLink = document.getElementById("ownerLink");
+        if (session.role === "EMPLOYE") {
+          badge.textContent = session.name || "EMPLOYÉ";
+          badge.classList.remove("manager");
+          ownerLink.classList.add("hidden");
+        } else {
+          badge.textContent = "GÉRANT";
+          badge.classList.add("manager");
+          ownerLink.classList.remove("hidden");
+        }
+        setDefaultCashAction();
+        updateUI();
+        if (navigator.onLine) syncToSupabase(true);
+      }
+    }
+
+    async function handleManagerSubmit(e) {
+      e.preventDefault();
+      hideAuthError(); hideAuthInfo();
+      const email = document.getElementById("managerEmail").value.trim().toLowerCase();
+      const password = document.getElementById("managerPassword").value;
+      const btn = document.getElementById("managerBtn");
+
+      if (!email) { showAuthError("Saisissez une adresse e-mail valide."); return; }
+      if (!navigator.onLine) { showAuthError("Connexion internet requise."); return; }
+
+      btn.disabled = true;
+      btn.textContent = managerSignupMode ? "Création..." : "Connexion...";
+      try {
+        const url = managerSignupMode ? `${SUPABASE_URL}/auth/v1/signup` : `${SUPABASE_URL}/auth/v1/token?grant_type=password`;
+        const body = managerSignupMode ? { email, password, data: { role: "manager" } } : { email, password };
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Erreur");
+
+        if (data.access_token) {
+          saveSession(data, { role: "GERANT", name: "Gérant" });
+          window.location.href = "./owner.html";
+        } else {
+          showAuthInfo("Compte créé. Vérifiez votre boîte e-mail pour confirmer votre adresse avant de vous connecter.");
+          toggleManagerMode();
+        }
+      } catch (err) {
+        showAuthError(translateAuthError(err.message));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = managerSignupMode ? "Créer mon compte" : "Connexion Gérant";
+      }
+    }
+
+    async function handlePasswordReset() {
+      hideAuthError(); hideAuthInfo();
+      const email = document.getElementById("managerEmail").value.trim().toLowerCase();
+      if (!email) { showAuthError("Saisissez d'abord votre adresse e-mail ci-dessus."); return; }
+      if (!navigator.onLine) { showAuthError("Connexion internet requise."); return; }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify({ email })
+        });
+        if (!res.ok) throw new Error("Envoi impossible");
+        showAuthInfo("Si un compte existe pour cet e-mail, un lien de réinitialisation a été envoyé.");
+      } catch (err) {
+        showAuthError(translateAuthError(err.message));
+      }
+    }
+
+    async function handleEmployeeLogin(e) {
+      e.preventDefault();
+      hideAuthError(); hideAuthInfo();
+      const code = document.getElementById("inviteCode").value.trim().toUpperCase();
+      const empName = normalizeSpaces(document.getElementById("employeeName").value);
+      const btn = document.getElementById("employeeBtn");
+
+      if (!code || !empName) { showAuthError("Saisissez le code d'accès et votre prénom."); return; }
+      if (!navigator.onLine) { showAuthError("Connexion internet requise pour activer ce téléphone."); return; }
+
+      btn.disabled = true;
+      btn.textContent = "Vérification...";
+      try {
+        const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/redeem_invite_code`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify({ p_code: code })
+        });
+        if (!rpcRes.ok) throw new Error("Impossible de vérifier le code (" + rpcRes.status + ")");
+        const rpcData = await rpcRes.json();
+        if (!rpcData || !rpcData.ok) throw new Error(rpcData?.error || "Code invalide, expiré ou déjà épuisé");
+
+        const authRes = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify({ data: { role: "employee", name: empName, invite_code: code } })
+        });
+        const authData = await authRes.json();
+        if (!authRes.ok || !authData.access_token) throw new Error(authData.msg || authData.error_description || "Anonymous sign-ins are disabled");
+
+        saveSession(authData, { role: "EMPLOYE", name: empName });
+        showToast(`Bienvenue ${empName} — caisse activée`);
+        applySessionUI();
+      } catch (err) {
+        showAuthError(translateAuthError(err.message));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Activer la caisse";
+      }
+    }
+
+    async function getValidAccessToken() {
+      const session = getSession();
+      if (!session) return null;
+      if (Date.now() < session.expires_at) return session.access_token;
+      if (!navigator.onLine || !session.refresh_token) return session.access_token;
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify({ refresh_token: session.refresh_token })
+        });
+        if (!res.ok) return session.access_token;
+        return saveSession(await res.json()).access_token;
+      } catch {
+        return session.access_token;
+      }
+    }
+
+    function logout() {
+      const pending = state.transactions.filter(t => !t.synced).length;
+      if (pending > 0 && !confirm(`${pending} opération(s) ne sont pas encore synchronisées. Quitter quand même ?`)) return;
+      clearSession();
+      document.getElementById("managerPassword").value = "";
+      document.getElementById("inviteCode").value = "";
+      applySessionUI();
+    }
+
+    function formatCFA(n) { return Number(n || 0).toLocaleString("fr-FR"); }
+    function normalizeSpaces(s) { return String(s || "").trim().replace(/\s+/g, " "); }
+    function normalizePhone(s) { return String(s || "").replace(/\s+/g, "").replace(/[^0-9+]/g, ""); }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2800);
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(state.transactions));
+      localStorage.setItem(STORAGE_KEY_CLIENTS, JSON.stringify(state.clients));
+    }
+
+    function evalAddMul(part) {
+      const cleaned = part.trim().replace(/[+*]+$/, "");
+      if (!cleaned) return 0;
+      return cleaned.split("+").reduce((sum, term) => {
+        if (!term) return sum;
+        const prod = term.split("*").reduce((acc, f) => {
+          const val = parseInt(f, 10);
+          return acc * (Number.isNaN(val) ? 1 : val);
+        }, 1);
+        return sum + prod;
+      }, 0);
+    }
+
+    function getCalcState() {
+      const raw = state.expr || "";
+      if (!raw) return { mode: "pay", value: 0, payAmount: 0, hasOperator: false };
+      if (raw.includes("-")) {
+        const idx = raw.lastIndexOf("-");
+        const leftPart = raw.slice(0, idx).trim();
+        const rightPart = raw.slice(idx + 1).trim();
+        const leftVal = evalAddMul(leftPart);
+        const rightVal = evalAddMul(rightPart);
+        const leftIsBasket = leftPart.includes("+") || leftPart.includes("*");
+        const rightIsBasket = rightPart.includes("+") || rightPart.includes("*");
+        let payAmount = 0, receivedAmount = 0;
+        if (leftIsBasket && !rightIsBasket) { payAmount = leftVal; receivedAmount = rightVal; }
+        else if (rightIsBasket && !leftIsBasket) { receivedAmount = leftVal; payAmount = rightVal; }
+        else { payAmount = Math.min(leftVal, rightVal); receivedAmount = Math.max(leftVal, rightVal); }
+        const diff = receivedAmount - payAmount;
+        return { mode: diff >= 0 ? "change" : "missing", value: Math.abs(diff), payAmount, hasOperator: true };
+      }
+      const total = evalAddMul(raw);
+      return { mode: "pay", value: total, payAmount: total, hasOperator: raw.includes("+") || raw.includes("*") };
+    }
+
+    function formatExprPretty(raw) { return raw.replace(/\*/g, " × ").replace(/\+/g, " + ").replace(/-/g, " - "); }
+
+    function appendDigit(d) {
+      if (state.expr.length >= 28) return;
+      const lastSegment = state.expr.split(/[+\-*]/).pop();
+      if (lastSegment === "" && d === "0") return;
+      state.expr += d;
+      updateUI();
+    }
+
+    function appendOperator(op) {
+      if (!state.expr) return;
+      if (/[+\-*]$/.test(state.expr)) state.expr = state.expr.slice(0, -1) + op;
+      else {
+        if (op === "-" && state.expr.includes("-")) { showToast("Utilisez = ou C avant un nouveau calcul"); return; }
+        state.expr += op;
+      }
+      updateUI();
+    }
+
+    function setQuickAmount(val) {
+      if (/[+\-*]$/.test(state.expr)) state.expr += String(val);
+      else state.expr = String(val);
+      updateUI();
+    }
+
+    function backspace() { state.expr = state.expr.slice(0, -1); updateUI(); }
+    function clearAmount() { state.expr = ""; updateUI(); }
+
+    function evaluateEquals() {
+      const calc = getCalcState();
+      if (calc.mode === "pay") state.expr = calc.value > 0 ? String(calc.value) : "";
+      else showToast(`${calc.mode === "change" ? "À rendre" : "Manque"} : ${formatCFA(calc.value)} F`);
+      updateUI();
+    }
+
+    function setDefaultCashAction() {
+      const cashBtn = document.querySelector('[data-type="VENTE_ESPECES"]');
+      if (cashBtn) selectAction("VENTE_ESPECES", cashBtn);
+    }
+
+    function selectAction(type, btn) {
+      state.action = type;
+      state.clientId = null;
+      document.querySelectorAll(".action-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const panel = document.getElementById("clientsPanel");
+      if (type === "REGLEMENT_DETTE") { panel.classList.add("visible"); renderClients(); }
+      else panel.classList.remove("visible");
+      updateUI();
+    }
+
+    function openCreditModal() {
+      const modal = document.getElementById("creditModal");
+      const nameInput = document.getElementById("creditClientName");
+      const phoneInput = document.getElementById("creditClientPhone");
+      const amountInput = document.getElementById("creditAmount");
+      const calc = getCalcState();
+      amountInput.value = calc.payAmount > 0 ? calc.payAmount : "";
+      nameInput.value = "";
+      phoneInput.value = "";
+      const debtors = state.clients.filter(c => c.debt > 0);
+      document.getElementById("clientsDatalist").innerHTML = debtors.map(c => `<option value="${c.name}"></option>`).join("");
+      document.getElementById("creditClientChips").innerHTML = debtors.slice(0, 6).map(c =>
+        `<button type="button" class="chip" onclick="pickCreditClient('${c.id}')">${c.name} (${formatCFA(c.debt)} F)</button>`
+      ).join("");
+      modal.classList.add("open");
+      setTimeout(() => nameInput.focus(), 50);
+    }
+
+    function pickCreditClient(clientId) {
+      const c = state.clients.find(cl => cl.id === clientId);
+      if (!c) return;
+      document.getElementById("creditClientName").value = c.name;
+      document.getElementById("creditClientPhone").value = c.phone || "";
+      document.getElementById("creditAmount").focus();
+    }
+
+    function closeCreditModal() { document.getElementById("creditModal").classList.remove("open"); }
+
+    function openCancelModal() {
+      state.selectedCancelId = null;
+      document.getElementById("confirmCancelBtn").disabled = true;
+      renderCancelList();
+      document.getElementById("cancelModal").classList.add("open");
+    }
+
+    function closeCancelModal() { state.selectedCancelId = null; document.getElementById("cancelModal").classList.remove("open"); }
+
+    function selectCancelOption(id) {
+      state.selectedCancelId = id;
+      document.getElementById("confirmCancelBtn").disabled = false;
+      renderCancelList();
+    }
+
+    function renderCancelList() {
+      const list = document.getElementById("cancelList");
+      const validTxs = state.transactions.filter(t => t.status === "valide");
+      if (validTxs.length === 0) { list.innerHTML = `<div class="tx-sub">Aucune opération valide à annuler.</div>`; return; }
+      list.innerHTML = validTxs.map(tx => {
+        const time = new Date(tx.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const clientPart = tx.client_name ? ` • ${tx.client_name}` : "";
+        return `
+          <button type="button" class="cancel-option ${state.selectedCancelId === tx.id ? "selected" : ""}" onclick="selectCancelOption('${tx.id}')">
+            <div><strong>${ACTION_LABELS[tx.type]}</strong><div class="cancel-option-meta">${time}${clientPart}</div></div>
+            <span class="cancel-option-amount">${formatCFA(tx.amount)} F</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function confirmCancelModal() {
+      if (!state.selectedCancelId) return;
+      cancelTransaction(state.selectedCancelId);
+      closeCancelModal();
+    }
+
+    function handleOverlayClick(e, modalId) {
+      if (e.target.id === modalId) {
+        if (modalId === "creditModal") closeCreditModal();
+        if (modalId === "cancelModal") closeCancelModal();
+      }
+    }
+
+    function findOrCreateClient(rawName, rawPhone) {
+      const cleanName = normalizeSpaces(rawName);
+      const cleanPhoneDisplay = normalizeSpaces(rawPhone);
+      const normPhone = normalizePhone(rawPhone);
+      let displayName = cleanName;
+      if (cleanName && cleanPhoneDisplay) displayName = cleanName.includes(cleanPhoneDisplay) ? cleanName : `${cleanName} — ${cleanPhoneDisplay}`;
+      else if (!cleanName && cleanPhoneDisplay) displayName = cleanPhoneDisplay;
+      const normDisplay = displayName.toLowerCase();
+      const normRawName = cleanName.toLowerCase();
+
+      let client = normPhone ? state.clients.find(c => normalizePhone(c.phone) === normPhone && normPhone.length >= 6) : null;
+      if (!client && normRawName) client = state.clients.find(c => { const e = normalizeSpaces(c.name).toLowerCase(); return e === normDisplay || e === normRawName; });
+      if (!client) client = state.clients.find(c => normalizeSpaces(c.name).toLowerCase() === normDisplay);
+
+      if (client) {
+        let changed = false;
+        if (cleanPhoneDisplay && !client.phone) { client.phone = cleanPhoneDisplay; changed = true; }
+        if (displayName && displayName !== client.name && cleanName && cleanPhoneDisplay) { client.name = displayName; changed = true; }
+        if (changed) client.synced = false;
+        return client;
+      }
+
+      client = {
+        id: crypto.randomUUID ? crypto.randomUUID() : "c_" + Date.now(),
+        name: displayName,
+        phone: cleanPhoneDisplay,
+        debt: 0,
+        synced: false,
+        created_at: new Date().toISOString()
+      };
+      state.clients.unshift(client);
+      return client;
+    }
+
+    function saveCreditModal() {
+      const rawName = document.getElementById("creditClientName").value;
+      const rawPhone = document.getElementById("creditClientPhone").value;
+      const amount = parseInt(document.getElementById("creditAmount").value, 10);
+      if (!rawName.trim() && !rawPhone.trim()) { showToast("Saisissez au moins un nom ou un numéro"); document.getElementById("creditClientName").focus(); return; }
+      if (!amount || amount <= 0) { showToast("Saisissez un montant valide"); document.getElementById("creditAmount").focus(); return; }
+
+      const session = getSession();
+      const client = findOrCreateClient(rawName, rawPhone);
+      client.debt += amount;
+      state.transactions.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        type: "VENTE_CREDIT",
+        amount,
+        client_id: client.id,
+        client_name: client.name,
+        status: "valide",
+        synced: false,
+        created_by_name: session?.name || "Inconnu",
+        created_at: new Date().toISOString(),
+        cancelled_at: null
+      });
+      state.expr = "";
+      saveState();
+      renderClients();
+      setDefaultCashAction();
+      closeCreditModal();
+      showToast(`Crédit enregistré : ${client.name} (${formatCFA(amount)} F)`);
+      if (navigator.onLine) syncToSupabase(true);
+    }
+
+    function selectClient(id) {
+      state.clientId = id;
+      document.getElementById("clientsPanel").classList.remove("visible");
+      renderClients();
+      updateUI();
+    }
+
+    function renderClients() {
+      const grid = document.getElementById("clientsGrid");
+      const debtors = state.clients.filter(c => c.debt > 0);
+      if (debtors.length === 0) { grid.innerHTML = `<div class="clients-empty">Aucun client avec une dette en cours.</div>`; return; }
+      grid.innerHTML = debtors.map(c => `
+        <button class="client-btn ${state.clientId === c.id ? "active" : ""}" onclick="selectClient('${c.id}')">
+          <strong>${c.name}</strong>
+          <span class="client-debt">Dette : ${formatCFA(c.debt)} F</span>
+        </button>
+      `).join("");
+    }
+
+    function updateUI() {
+      const calc = getCalcState();
+      document.getElementById("exprDisplay").textContent = calc.hasOperator ? formatExprPretty(state.expr) : "";
+      document.getElementById("amountDisplay").textContent = formatCFA(calc.value);
+
+      const tag = document.getElementById("displayTag");
+      const wrap = document.getElementById("displayAmountWrap");
+      tag.classList.remove("pay", "change", "missing");
+      wrap.classList.remove("change", "missing");
+      if (calc.mode === "change") { tag.textContent = "À rendre"; tag.classList.add("change"); wrap.classList.add("change"); }
+      else if (calc.mode === "missing") { tag.textContent = "Manque"; tag.classList.add("missing"); wrap.classList.add("missing"); }
+      else { tag.textContent = "À payer"; tag.classList.add("pay"); }
+
+      const hint = document.getElementById("stepHint");
+      const cLabel = document.getElementById("selectedClientLabel");
+      const selectedClient = state.clients.find(c => c.id === state.clientId) || null;
+      if (!state.action) { hint.textContent = "1. Choisissez une action"; cLabel.textContent = ""; }
+      else if (state.action === "REGLEMENT_DETTE" && !selectedClient) { hint.textContent = "Règlement Dette → choisissez un client"; cLabel.textContent = ""; }
+      else { hint.textContent = ACTION_LABELS[state.action]; cLabel.textContent = selectedClient ? `${selectedClient.name} (dette : ${formatCFA(selectedClient.debt)} F)` : ""; }
+
+      const isOverpay = Boolean(state.action === "REGLEMENT_DETTE" && selectedClient && calc.payAmount > selectedClient.debt);
+      const confirmBtn = document.getElementById("confirmBtn");
+      confirmBtn.classList.toggle("overpay", isOverpay);
+      confirmBtn.disabled = !Boolean(state.action && calc.payAmount > 0 && (state.action !== "REGLEMENT_DETTE" || (selectedClient && !isOverpay)));
+      confirmBtn.textContent = isOverpay ? `Dépasse la dette (${formatCFA(selectedClient.debt)} F max)` : calc.payAmount > 0 ? `Confirmer • ${formatCFA(calc.payAmount)} F` : "Confirmer";
+
+      renderHistory();
+      updateSyncBadge();
+    }
+
+    function confirmTransaction() {
+      const calc = getCalcState();
+      if (calc.payAmount <= 0 || !state.action) return;
+      const amount = calc.payAmount;
+      const client = state.clients.find(c => c.id === state.clientId) || null;
+      if (state.action === "REGLEMENT_DETTE") {
+        if (!client) { showToast("Sélectionnez un client"); return; }
+        if (amount > client.debt) { showToast(`Refusé : dette maximale de ${formatCFA(client.debt)} F`); return; }
+        client.debt -= amount;
+      }
+
+      const session = getSession();
+      state.transactions.unshift({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        type: state.action,
+        amount,
+        client_id: client ? client.id : null,
+        client_name: client ? client.name : null,
+        status: "valide",
+        synced: false,
+        created_by_name: session?.name || "Inconnu",
+        created_at: new Date().toISOString(),
+        cancelled_at: null
+      });
+      state.expr = "";
+      state.clientId = null;
+      saveState();
+      renderClients();
+      setDefaultCashAction();
+      showToast(`${ACTION_LABELS[state.transactions[0].type]} : ${formatCFA(amount)} F enregistré`);
+      if (navigator.onLine) syncToSupabase(true);
+    }
+
+    function cancelTransaction(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      if (!tx || tx.status === "annule") return;
+      tx.status = "annule";
+      tx.cancelled_at = new Date().toISOString();
+      tx.synced = false;
+      if (tx.client_id) {
+        const client = state.clients.find(c => c.id === tx.client_id);
+        if (client) {
+          if (tx.type === "VENTE_CREDIT") client.debt = Math.max(0, client.debt - tx.amount);
+          if (tx.type === "REGLEMENT_DETTE") client.debt += tx.amount;
+        }
+      }
+      saveState();
+      renderClients();
+      updateUI();
+      showToast("Opération marquée annulée (trace conservée)");
+      if (navigator.onLine) syncToSupabase(true);
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      const recent = state.transactions.slice(0, 6);
+      document.getElementById("txCount").textContent = `${state.transactions.length} au total`;
+      if (recent.length === 0) { list.innerHTML = `<div class="tx-sub">Aucune saisie enregistrée.</div>`; return; }
+      list.innerHTML = recent.map(tx => {
+        const time = new Date(tx.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        const clientPart = tx.client_name ? ` • ${tx.client_name}` : "";
+        const userPart = tx.created_by_name ? ` • par ${tx.created_by_name}` : "";
+        return `
+          <div class="tx-item ${tx.status === "annule" ? "annule" : ""}">
+            <div>
+              <strong>${ACTION_LABELS[tx.type]} — ${formatCFA(tx.amount)} F</strong>
+              <div class="tx-sub">${time}${clientPart}${userPart} • ${tx.synced ? "Sync OK" : "En attente"}</div>
+            </div>
+            <span class="tx-sub">${tx.status === "annule" ? "Annulé" : "Valide"}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function updateSyncBadge() {
+      const pending = state.transactions.filter(t => !t.synced).length;
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncLabel");
+      dot.classList.remove("pending", "offline");
+      if (!navigator.onLine) { dot.classList.add("offline"); label.textContent = `Hors-ligne (${pending})`; }
+      else if (pending > 0) { dot.classList.add("pending"); label.textContent = `${pending} en attente`; }
+      else label.textContent = "Synchro OK";
+    }
+
+    async function syncToSupabase(silent) {
+      const unsyncedClients = state.clients.filter(c => !c.synced);
+      const unsyncedTx = state.transactions.filter(t => !t.synced);
+      if (unsyncedClients.length === 0 && unsyncedTx.length === 0) { if (!silent) showToast("Tout est déjà synchronisé"); return; }
+      if (!navigator.onLine) { if (!silent) showToast("Pas de réseau — conservé en local"); updateSyncBadge(); return; }
+
+      const token = await getValidAccessToken();
+      if (!token) { if (!silent) showToast("Session expirée — reconnectez-vous"); return; }
+
+      const headers = {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": `Bearer ${token}`,
+        "Prefer": "resolution=merge-duplicates"
+      };
+
+      try {
+        if (unsyncedClients.length > 0) {
+          const resClients = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_CLIENTS_TABLE}?on_conflict=id`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(unsyncedClients.map(c => ({ id: c.id, name: c.name, created_at: c.created_at, synced_at: new Date().toISOString() })))
+          });
+          if (!resClients.ok) { if (!silent) showToast(`Erreur clients (${resClients.status})`); return; }
+          unsyncedClients.forEach(c => c.synced = true);
+          saveState();
+        }
+
+        if (unsyncedTx.length > 0) {
+          const resTx = await fetch(`${SUPABASE_URL}/rest/v1/${SUPABASE_TX_TABLE}?on_conflict=id`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify(unsyncedTx.map(t => ({
+              id: t.id,
+              type: t.type,
+              amount: t.amount,
+              client_id: t.client_id,
+              client_name: t.client_name,
+              status: t.status,
+              created_by_name: t.created_by_name || null,
+              created_at: t.created_at,
+              cancelled_at: t.cancelled_at || null,
+              synced_at: new Date().toISOString()
+            })))
+          });
+          if (!resTx.ok) { if (!silent) showToast(`Erreur opérations (${resTx.status})`); return; }
+          unsyncedTx.forEach(t => t.synced = true);
+          saveState();
+          updateUI();
+          if (!silent) showToast(`${unsyncedTx.length} opération(s) synchronisée(s)`);
+        } else {
+          updateUI();
+          if (!silent) showToast(`${unsyncedClients.length} client(s) synchronisé(s)`);
+        }
+      } catch (err) {
+        console.error(err);
+        if (!silent) showToast("Erreur réseau — conservé en local");
+      }
+      updateSyncBadge();
+    }
+
+    window.addEventListener("online", () => { updateSyncBadge(); if (getSession()) syncToSupabase(true); });
+    window.addEventListener("offline", updateSyncBadge);
+
+    applySessionUI();
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(err => console.error("SW:", err));
+    }
+  </script>
+</body>
+</html>
