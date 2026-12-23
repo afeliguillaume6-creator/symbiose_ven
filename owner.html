@@ -554,7 +554,7 @@
       </div>
       <div class="field">
         <label for="cfgUnitPrice">Prix unitaire d'un sachet (FCFA)</label>
-        <input id="cfgUnitPrice" type="number" inputmode="numeric" min="1" placeholder="Ex : 250 ou 500" />
+        <input id="cfgUnitPrice" type="number" inputmode="numeric" min="1" placeholder="Ex : 200" />
       </div>
       <div class="field">
         <label for="cfgInitialQty">Stock initial estimé (en sachets)</label>
@@ -994,7 +994,7 @@
     function openRecountModal() {
       const m = getStockMetrics();
       document.getElementById("recountPreview").innerHTML =
-        `Stock théorique actuel : <strong>${m.unitPrice > 0 ? formatNum(m.theoQty) + " sachets" : "prix non défini"}</strong>.<br>Saisir la quantité réelle écrasera l'estimation initiale.`;
+        `Stock théorique actuel : <strong>${m.unitPrice > 0 ? formatNum(m.theoQty) + " sachets" : "prix non défini"}</strong>.<br>Saisir la quantité réelle écrasera l'estimation initiale et archivera l'écart.`;
       document.getElementById("recountRealQty").value = "";
       document.getElementById("recountModal").classList.add("open");
     }
@@ -1004,17 +1004,40 @@
       if (Number.isNaN(realQty) || realQty < 0) { showToast("Saisissez un nombre valide"); return; }
       const m = getStockMetrics();
       const diff = realQty - m.theoQty;
-      // On ajuste initial_qty pour que le théorique devienne exactement égal au réel
       const newInitial = Number(stockRow.initial_qty || 0) + diff;
+
       try {
+        const token = await getValidToken();
+        const headers = {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_PUBLISHABLE_KEY,
+          "Authorization": `Bearer ${token}`
+        };
+
+        // 1. Archiver le recomptage dans stock_snapshots (historique immuable)
+        const snapRes = await fetch(`${SUPABASE_URL}/rest/v1/stock_snapshots`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            product_id: "main",
+            theo_qty: m.theoQty,
+            counted_qty: realQty,
+            diff_qty: diff,
+            loss_qty: m.lossQty
+          })
+        });
+        if (!snapRes.ok) throw new Error("Snapshot : " + await snapRes.text());
+
+        // 2. Recalibrer product_stock au réel
         await patchStock({
           initial_qty: newInitial,
           counted_qty: realQty,
           counted_at: new Date().toISOString()
         });
+
         closeModal("recountModal");
         const sign = diff > 0 ? "+" : "";
-        showToast(`Stock recalibré au réel (écart : ${sign}${formatNum(diff)} sachets)`);
+        showToast(`Stock recalibré et archivé (écart : ${sign}${formatNum(diff)} sachets)`);
         loadAllData();
       } catch (e) {
         alert("Erreur recomptage : " + e.message);
