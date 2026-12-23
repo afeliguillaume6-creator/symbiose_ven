@@ -372,12 +372,12 @@
         <input id="authCode" type="text" placeholder="Ex : SYM-1234" />
       </div>
 
-      <div class="field">
+      <div class="field" id="emailField">
         <label id="emailLabel" for="authEmail">E-mail du gérant</label>
         <input id="authEmail" type="email" autocomplete="email" placeholder="exemple@mail.com" />
       </div>
 
-      <div class="field">
+      <div class="field" id="passwordField">
         <label for="authPassword">Mot de passe</label>
         <div class="pw-wrap">
           <input id="authPassword" type="password" placeholder="••••••••" />
@@ -387,7 +387,7 @@
 
       <button id="authSubmitBtn" class="auth-submit" onclick="handleAuthSubmit()">Se connecter</button>
 
-      <div class="auth-links">
+      <div class="auth-links" id="authLinks">
         <button class="auth-link" id="toggleModeBtn" onclick="toggleAuthMode()">Créer mon compte</button>
         <button class="auth-link" onclick="showToast('Contactez le gérant ou réinitialisez via Supabase')">Mot de passe oublié ?</button>
       </div>
@@ -549,8 +549,21 @@
       authRole = r;
       document.getElementById("roleEmpBtn").classList.toggle("active", r === "EMPLOYE");
       document.getElementById("roleOwnBtn").classList.toggle("active", r === "OWNER");
-      document.getElementById("emailLabel").textContent = r === "EMPLOYE" ? "E-mail de l'employé" : "E-mail du gérant";
-      document.getElementById("codeField").classList.toggle("hidden", !(r === "EMPLOYE" && authMode === "signup"));
+
+      const isEmp = r === "EMPLOYE";
+      document.getElementById("nameField").classList.toggle("hidden", !(isEmp || authMode === "signup"));
+      document.getElementById("codeField").classList.toggle("hidden", !isEmp);
+
+      // Masquer complètement e-mail et mot de passe pour l'employé
+      document.getElementById("emailField").classList.toggle("hidden", isEmp);
+      document.getElementById("passwordField").classList.toggle("hidden", isEmp);
+      document.getElementById("authLinks").classList.toggle("hidden", isEmp);
+
+      document.getElementById("authSubmitBtn").textContent = isEmp
+        ? "Accéder à la caisse"
+        : (authMode === "signup" ? "Créer mon compte" : "Se connecter");
+
+      showAuthError("");
     }
 
     function toggleAuthMode() {
@@ -558,7 +571,7 @@
       document.getElementById("authSubmitBtn").textContent = authMode === "signup" ? "Créer mon compte" : "Se connecter";
       document.getElementById("toggleModeBtn").textContent = authMode === "signup" ? "J'ai déjà un compte" : "Créer mon compte";
       document.getElementById("nameField").classList.toggle("hidden", authMode !== "signup");
-      document.getElementById("codeField").classList.toggle("hidden", !(authRole === "EMPLOYE" && authMode === "signup"));
+      document.getElementById("codeField").classList.toggle("hidden", !(authRole === "EMPLOYE"));
       showAuthError("");
     }
 
@@ -574,28 +587,38 @@
     }
 
     async function handleAuthSubmit() {
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const name = document.getElementById("authName").value.trim();
-      const invite_code = document.getElementById("authCode").value.trim().toUpperCase();
-
-      if (!email || !password) { showAuthError("Renseignez l'e-mail et le mot de passe."); return; }
-      if (authMode === "signup" && authRole === "EMPLOYE" && !invite_code) {
-        showAuthError("Saisissez le code d'accès fourni par le gérant.");
-        return;
-      }
-
       showAuthError("");
       const btn = document.getElementById("authSubmitBtn");
       btn.disabled = true;
 
       try {
-        const endpoint = authMode === "signup"
+        let email, password, name, invite_code = "";
+        let isSignup = authMode === "signup";
+
+        if (authRole === "EMPLOYE") {
+          name = document.getElementById("authName").value.trim();
+          invite_code = document.getElementById("authCode").value.trim().toUpperCase();
+
+          if (!name) { showAuthError("Saisissez votre prénom / nom."); btn.disabled = false; return; }
+          if (!invite_code) { showAuthError("Saisissez le code d'accès fourni par le gérant."); btn.disabled = false; return; }
+
+          // Identifiant technique invisible pour Supabase Auth
+          email = `${invite_code.toLowerCase()}@employe.symbiose.local`;
+          password = `Symbiose_${invite_code}_2026!`;
+          isSignup = true;
+        } else {
+          email = document.getElementById("authEmail").value.trim();
+          password = document.getElementById("authPassword").value;
+          name = document.getElementById("authName").value.trim();
+          if (!email || !password) { showAuthError("Renseignez l'e-mail et le mot de passe."); btn.disabled = false; return; }
+        }
+
+        const endpoint = isSignup
           ? `${SUPABASE_URL}/auth/v1/signup`
           : `${SUPABASE_URL}/auth/v1/token?grant_type=password`;
 
-        const payload = authMode === "signup"
-          ? { email, password, data: { name: name || email.split("@")[0], invite_code: authRole === "EMPLOYE" ? invite_code : "" } }
+        const payload = isSignup
+          ? { email, password, data: { name: name || email.split("@")[0], invite_code } }
           : { email, password };
 
         const res = await fetch(endpoint, {
@@ -607,14 +630,19 @@
 
         if (!res.ok) {
           const msg = data.msg || data.error_description || data.message || "Erreur d'authentification";
-          if (res.status === 429) showAuthError("Trop de tentatives. Patientez quelques instants.");
-          else showAuthError(msg);
+          if (authRole === "EMPLOYE" && (res.status === 422 || /already/i.test(msg))) {
+            showAuthError("Ce code d'accès a déjà été utilisé.");
+          } else if (res.status === 429) {
+            showAuthError("Trop de tentatives. Patientez quelques instants.");
+          } else {
+            showAuthError(msg);
+          }
           btn.disabled = false;
           return;
         }
 
-        if (authMode === "signup" && !data.access_token) {
-          showAuthError("Compte créé. Vérifiez votre boîte mail ou connectez-vous.");
+        if (isSignup && !data.access_token) {
+          showAuthError("Compte créé. Vérifiez que 'Confirm email' est désactivé dans Supabase.");
           btn.disabled = false;
           return;
         }
@@ -657,7 +685,10 @@
 
     async function getValidToken() {
       const s = getSession();
-      if (!s) return null;
+      if (!s || !s.access_token || s.access_token.split(".").length !== 3) {
+        logout();
+        return null;
+      }
       if (Date.now() < s.expires_at) return s.access_token;
       if (!s.refresh_token || !navigator.onLine) return s.access_token;
       try {
@@ -666,8 +697,9 @@
           headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
           body: JSON.stringify({ refresh_token: s.refresh_token })
         });
-        if (!res.ok) return s.access_token;
+        if (!res.ok) { logout(); return null; }
         const data = await res.json();
+        if (!data.access_token) { logout(); return null; }
         s.access_token = data.access_token;
         s.refresh_token = data.refresh_token || s.refresh_token;
         s.expires_at = Date.now() + (Number(data.expires_in || 3600) - 60) * 1000;
@@ -680,7 +712,7 @@
 
     function logout() {
       const txKey = getTxKey();
-      localStorage.removeItem(txKey); // Purge du cache local de cet utilisateur
+      localStorage.removeItem(txKey);
       localStorage.removeItem(SESSION_KEY);
       transactions = [];
       document.getElementById("appScreen").classList.add("hidden");
@@ -797,6 +829,7 @@
 
       if (navigator.onLine) {
         const token = await getValidToken();
+        if (!token) return;
         await fetch(`${SUPABASE_URL}/rest/v1/transactions?id=eq.${encodeURIComponent(id)}`, {
           method: "PATCH",
           headers: {
@@ -869,7 +902,6 @@
       }
       saveLocalTx();
 
-      // Recharger l'historique autorisé par RLS depuis Supabase
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc&limit=50`, {
           headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` }
