@@ -213,9 +213,9 @@
       gap: 6px;
     }
     .disp-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); font-weight: 600; }
-    .disp-main { display: flex; justify-content: space-between; align-items: flex-end; }
-    .disp-tag { font-size: 11px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 3px 9px; border-radius: 99px; }
-    .disp-amount { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; }
+    .disp-main { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+    .disp-tag { font-size: 11px; font-weight: 700; background: #e0f2fe; color: #0369a1; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+    .disp-amount { font-size: 36px; font-weight: 900; letter-spacing: -0.5px; text-align: right; word-break: break-all; }
 
     /* Mode Buttons */
     .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -475,6 +475,10 @@
   <div id="clientModal" class="modal-overlay" onclick="if(event.target.id==='clientModal') closeModal('clientModal')">
     <div class="modal">
       <h3 id="clientModalTitle">Nom du client</h3>
+
+      <!-- Liste cliquable des créances (affichée en mode Règlement Dette) -->
+      <div id="debtorsPicker" class="hidden" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+
       <div class="field">
         <label for="clientNameInput">Client concerné</label>
         <input id="clientNameInput" type="text" placeholder="Ex : Dyba" />
@@ -726,23 +730,46 @@
       document.getElementById("dispModeLabel").textContent = MODE_LABELS[m] || m;
     }
 
-    function computeAmount() {
+    function computeRawAmount() {
       if (!expr) return 0;
       try {
         const clean = expr.replace(/[^0-9+\-*]/g, "");
         if (!clean || /[+\-*]$/.test(clean)) return 0;
         const val = Function(`"use strict"; return (${clean});`)();
-        return Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+        return Number.isFinite(val) ? Math.round(val) : 0;
       } catch { return 0; }
     }
 
+    function computeAmount() {
+      const raw = computeRawAmount();
+      return Math.abs(raw);
+    }
+
     function updateDisplay() {
-      const amt = computeAmount();
-      document.getElementById("dispAmount").textContent = expr
-        ? (/[+\-*]/.test(expr) ? expr.replace(/\*/g, "×") : `${formatCFA(amt)} F`)
+      const raw = computeRawAmount();
+      const disp = document.getElementById("dispAmount");
+      const tag = document.getElementById("dispTag");
+      const btn = document.getElementById("confirmBtn");
+
+      disp.textContent = expr
+        ? (/[+\-*]/.test(expr) ? expr.replace(/\*/g, "×") : `${formatCFA(raw)} F`)
         : "0 F";
-      document.getElementById("confirmBtn").textContent = `Confirmer • ${formatCFA(amt)} F`;
-      document.getElementById("confirmBtn").disabled = amt <= 0;
+
+      if (raw < 0) {
+        disp.style.color = "var(--dette)";
+        tag.textContent = `Écart : ${formatCFA(raw)} F (= pour convertir)`;
+        tag.style.background = "#eef2ff";
+        tag.style.color = "#4338ca";
+        btn.textContent = `Confirmer • ${formatCFA(Math.abs(raw))} F`;
+        btn.disabled = false;
+      } else {
+        disp.style.color = "var(--text)";
+        tag.textContent = "À payer";
+        tag.style.background = "#e0f2fe";
+        tag.style.color = "#0369a1";
+        btn.textContent = `Confirmer • ${formatCFA(raw)} F`;
+        btn.disabled = currentMode === "REGLEMENT_DETTE" ? false : raw <= 0;
+      }
     }
 
     function press(ch) {
@@ -754,18 +781,69 @@
     function clearExpr() { expr = ""; updateDisplay(); }
     function backspace() { expr = expr.slice(0, -1); updateDisplay(); }
     function evalExpr() {
-      const amt = computeAmount();
-      expr = amt > 0 ? String(amt) : "";
+      const raw = computeRawAmount();
+      if (raw === 0 && !expr) return;
+      expr = String(Math.abs(raw));
       updateDisplay();
+    }
+
+    function getDebtorsList() {
+      const map = {};
+      transactions.filter(t => t.status === "valide").forEach(t => {
+        if (!t.client_name) return;
+        const key = t.client_name.trim();
+        if (!map[key]) map[key] = { name: key, debt: 0 };
+        if (t.type === "VENTE_CREDIT") map[key].debt += Number(t.amount || 0);
+        if (t.type === "REGLEMENT_DETTE") map[key].debt -= Number(t.amount || 0);
+      });
+      return Object.values(map).filter(d => d.debt > 0).sort((a, b) => b.debt - a.debt);
+    }
+
+    function openDebtorsPicker() {
+      const box = document.getElementById("debtorsPicker");
+      const debtors = getDebtorsList();
+      if (currentMode !== "REGLEMENT_DETTE") {
+        box.classList.add("hidden");
+        box.innerHTML = "";
+        return;
+      }
+      box.classList.remove("hidden");
+      if (debtors.length === 0) {
+        box.innerHTML = `<div class="tx-sub" style="text-align:center; padding:8px;">Aucune créance en cours.</div>`;
+        return;
+      }
+      box.innerHTML = debtors.map(d => `
+        <button type="button" onclick="selectDebtor('${d.name.replace(/'/g, "\\'")}', ${d.debt})"
+          style="display:flex; justify-content:space-between; align-items:center; width:100%; padding:10px 12px; border-radius:10px; border:1px solid #c7d2fe; background:#eef2ff; color:#1e1b4b; font-weight:700; font-size:13px; cursor:pointer;">
+          <span>${d.name}</span>
+          <span style="color:#4338ca;">${formatCFA(d.debt)} F</span>
+        </button>
+      `).join("");
+    }
+
+    function selectDebtor(name, debtAmount) {
+      document.getElementById("clientNameInput").value = name;
+      if (computeAmount() <= 0 && debtAmount > 0) {
+        expr = String(debtAmount);
+        updateDisplay();
+      }
+      showToast(`${name} sélectionné (${formatCFA(debtAmount)} F)`);
     }
 
     function confirmTransaction() {
       const amt = computeAmount();
-      if (amt <= 0) return;
-      if (currentMode === "VENTE_CREDIT" || currentMode === "REGLEMENT_DETTE") {
-        document.getElementById("clientModalTitle").textContent =
-          currentMode === "VENTE_CREDIT" ? "Vente Crédit — Nom du client" : "Règlement Dette — Nom du client";
+      if (currentMode === "REGLEMENT_DETTE") {
+        document.getElementById("clientModalTitle").textContent = "Règlement Dette — Choisir un client";
         document.getElementById("clientNameInput").value = "";
+        openDebtorsPicker();
+        document.getElementById("clientModal").classList.add("open");
+        return;
+      }
+      if (amt <= 0) return;
+      if (currentMode === "VENTE_CREDIT") {
+        document.getElementById("clientModalTitle").textContent = "Vente Crédit — Nom du client";
+        document.getElementById("clientNameInput").value = "";
+        openDebtorsPicker();
         document.getElementById("clientModal").classList.add("open");
         return;
       }
@@ -776,6 +854,7 @@
       const name = document.getElementById("clientNameInput").value.trim();
       if (!name) { showToast("Saisissez le nom du client"); return; }
       const amt = computeAmount();
+      if (amt <= 0) { showToast("Indiquez le montant réglé"); return; }
       closeModal("clientModal");
       recordTransaction(amt, name);
     }
