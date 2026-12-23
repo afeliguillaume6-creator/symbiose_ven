@@ -22,6 +22,7 @@
       --stock: #0369a1;
       --expense: #be123c;
       --danger: #b91c1c;
+      --discount: #d97706;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -146,6 +147,7 @@
     .kpi-card.expense { border-left-color: var(--expense); }
     .kpi-card.dette { border-left-color: var(--dette); }
     .kpi-card.danger { border-left-color: var(--danger); }
+    .kpi-card.discount { border-left-color: var(--discount); grid-column: 1 / -1; }
     .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
     .kpi-value { font-size: 22px; font-weight: 800; margin: 4px 0 2px; }
     .kpi-sub { font-size: 11px; color: var(--muted); }
@@ -288,6 +290,7 @@
       padding: 4px 8px;
       border-radius: 8px;
     }
+    .code-actions { display: flex; gap: 6px; }
     .btn-sm {
       padding: 7px 10px;
       border-radius: 8px;
@@ -396,7 +399,7 @@
     <section class="hero-card">
       <div class="hero-label" id="heroLabel">Net en caisse du jour</div>
       <div class="hero-value" id="heroValue">0 F</div>
-      <div class="hero-sub" id="heroSub">Entrées 0 F − Sorties 0 F</div>
+      <div class="hero-sub" id="heroSub">Entrées 0 F − Sorties 0 F • Remises 0 F</div>
     </section>
 
     <section class="kpi-grid">
@@ -430,6 +433,11 @@
         <div class="kpi-value" id="kpiCancel">0 F</div>
         <div class="kpi-sub" id="kpiCancelSub">0 annulation(s)</div>
       </div>
+      <div class="kpi-card discount">
+        <div class="kpi-label">Remises / Arrondis accordés</div>
+        <div class="kpi-value" id="kpiDiscount">0 F</div>
+        <div class="kpi-sub" id="kpiDiscountSub">Sur les ventes de la période sélectionnée</div>
+      </div>
     </section>
 
     <div class="quick-row">
@@ -454,7 +462,7 @@
       <div id="debtsList"></div>
     </section>
 
-    <!-- Onglet Stock (1 produit : Lait en sachets) -->
+    <!-- Onglet Stock -->
     <section class="panel hidden" id="tab-stock">
       <div class="panel-header">
         <span id="stockTitle">Suivi Stock — Lait en sachets</span>
@@ -514,7 +522,7 @@
     <!-- Onglet Accès -->
     <section class="panel hidden" id="tab-access">
       <div class="panel-header">
-        <span>Codes d'accès Employé</span>
+        <span>Codes d'accès Employé (usage unique)</span>
         <button class="btn-sm dark" onclick="createInviteCode()">+ Nouveau code</button>
       </div>
       <div id="codesList"></div>
@@ -544,7 +552,7 @@
     </div>
   </div>
 
-  <!-- Modale Config Stock (Prix unitaire + Stock initial) -->
+  <!-- Modale Config Stock -->
   <div id="stockConfigModal" class="modal-overlay" onclick="if(event.target.id==='stockConfigModal') closeModal('stockConfigModal')">
     <div class="modal">
       <h2>Paramètres du produit (Lait)</h2>
@@ -723,7 +731,7 @@
       renderAll();
     }
 
-    // Calcul Stock : Cas A (Unités entières + Remise / arrondi implicite)
+    // Calcul Stock : Cas A (Unités entières + Remise implicite)
     function getStockMetrics() {
       const unitPrice = Number(stockRow.unit_price || 0);
       const initialQty = Number(stockRow.initial_qty || 0);
@@ -742,14 +750,13 @@
         const amt = Number(t.amount || 0);
         salesTotalCFA += amt;
         if (unitPrice > 0 && amt > 0) {
-          const qty = Math.ceil(amt / unitPrice); // Cas A : toujours entier
+          const qty = Math.ceil(amt / unitPrice);
           soldQty += qty;
-          totalDiscountCFA += (qty * unitPrice) - amt; // Remise / arrondi
+          totalDiscountCFA += (qty * unitPrice) - amt;
         }
       });
 
       const theoQty = initialQty + boughtQty - soldQty - lossQty;
-
       return { unitPrice, initialQty, boughtQty, lossQty, soldQty, totalDiscountCFA, theoQty, salesTotalCFA };
     }
 
@@ -772,12 +779,29 @@
       const totalOut = stockSum + expSum;
       const net = totalIn - totalOut;
 
+      // Calcul des remises sur la période active (Bilan du jour ou Bilan total)
+      const unitPrice = Number(stockRow.unit_price || 0);
+      let periodDiscountCFA = 0;
+      let periodDiscountCount = 0;
+      valid.filter(t => t.type === "VENTE_ESPECES" || t.type === "VENTE_CREDIT").forEach(t => {
+        const amt = Number(t.amount || 0);
+        if (unitPrice > 0 && amt > 0) {
+          const qty = Math.ceil(amt / unitPrice);
+          const disc = (qty * unitPrice) - amt;
+          if (disc > 0) {
+            periodDiscountCFA += disc;
+            periodDiscountCount++;
+          }
+        }
+      });
+
       document.getElementById("txTotalLabel").textContent = `${filtered.length} opération(s)`;
       document.getElementById("heroLabel").textContent = period === "day" ? "Net en caisse du jour" : "Net en caisse total";
       const heroVal = document.getElementById("heroValue");
       heroVal.textContent = `${formatCFA(net)} F`;
       heroVal.classList.toggle("neg", net < 0);
-      document.getElementById("heroSub").textContent = `Entrées ${formatCFA(totalIn)} F − Sorties ${formatCFA(totalOut)} F`;
+      document.getElementById("heroSub").textContent =
+        `Entrées ${formatCFA(totalIn)} F − Sorties ${formatCFA(totalOut)} F • Remises ${formatCFA(periodDiscountCFA)} F`;
 
       document.getElementById("kpiIn").textContent = `${formatCFA(totalIn)} F`;
       document.getElementById("kpiInSub").textContent = `Espèces ${formatCFA(cashIn)} F • Régl. ${formatCFA(debtIn)} F`;
@@ -789,8 +813,10 @@
       document.getElementById("kpiExpenseSub").textContent = `${expTxs.length} dépense(s)`;
       document.getElementById("kpiCancel").textContent = `${formatCFA(cancelSum)} F`;
       document.getElementById("kpiCancelSub").textContent = `${cancelled.length} annulation(s)`;
+      document.getElementById("kpiDiscount").textContent = `${formatCFA(periodDiscountCFA)} F`;
+      document.getElementById("kpiDiscountSub").textContent = `${periodDiscountCount} vente(s) avec remise sur la période`;
 
-      // Dettes globales (indépendantes de la période)
+      // Dettes globales
       const debtMap = {};
       transactions.filter(t => t.status === "valide").forEach(t => {
         if (!t.client_name && !t.client_id) return;
@@ -870,16 +896,20 @@
             `;
           }).join("");
 
-      // Codes d'accès
-      document.getElementById("codesList").innerHTML = inviteCodes.length === 0
-        ? `<div class="empty">Aucun code d'accès créé.</div>`
-        : inviteCodes.map(c => `
+      // Codes d'accès : masquer automatiquement ceux déjà utilisés + bouton Supprimer
+      const availableCodes = inviteCodes.filter(c => Number(c.uses_count || 0) < Number(c.max_uses || 1));
+      document.getElementById("codesList").innerHTML = availableCodes.length === 0
+        ? `<div class="empty">Aucun code d'accès disponible.</div>`
+        : availableCodes.map(c => `
             <div class="row-item">
               <div>
                 <span class="code-badge">${c.code}</span>
-                <div class="row-sub">${c.active ? "Actif" : "Désactivé"} • Utilisé ${c.uses_count || 0} / ${c.max_uses || 1} fois</div>
+                <div class="row-sub">${c.active ? "Actif" : "Désactivé"} • Usage unique (non utilisé)</div>
               </div>
-              <button class="btn-sm ${c.active ? "danger" : "dark"}" onclick="toggleInviteCode('${c.code}', ${!c.active})">${c.active ? "Désactiver" : "Activer"}</button>
+              <div class="code-actions">
+                <button class="btn-sm ${c.active ? "" : "dark"}" onclick="toggleInviteCode('${c.code}', ${!c.active})">${c.active ? "Désactiver" : "Activer"}</button>
+                <button class="btn-sm danger" onclick="deleteInviteCode('${c.code}')">Supprimer</button>
+              </div>
             </div>
           `).join("");
     }
@@ -935,20 +965,16 @@
           body: JSON.stringify(txPayload)
         });
         if (!res.ok) {
-          const errTxt = await res.text();
-          alert(`Erreur Supabase (${res.status}) ${errTxt}`);
+          alert(`Erreur Supabase (${res.status}) ${await res.text()}`);
           return;
         }
-
         if (currentOutflowType === "ACHAT_STOCK" && qty > 0) {
           await patchStock({ bought_qty: Number(stockRow.bought_qty || 0) + qty });
         }
-
         closeOutflowModal();
         showToast(`${ACTION_LABELS[currentOutflowType]} enregistré (${formatCFA(amount)} F)`);
         loadAllData();
       } catch (e) {
-        console.error(e);
         showToast("Erreur réseau");
       }
     }
@@ -1029,8 +1055,6 @@
           "apikey": SUPABASE_PUBLISHABLE_KEY,
           "Authorization": `Bearer ${token}`
         };
-
-        // 1. Archiver le recomptage dans stock_snapshots (historique immuable)
         const snapRes = await fetch(`${SUPABASE_URL}/rest/v1/stock_snapshots`, {
           method: "POST",
           headers,
@@ -1044,7 +1068,6 @@
         });
         if (!snapRes.ok) throw new Error("Snapshot : " + await snapRes.text());
 
-        // 2. Recalibrer product_stock au réel
         await patchStock({
           initial_qty: newInitial,
           counted_qty: realQty,
@@ -1071,7 +1094,7 @@
             "apikey": SUPABASE_PUBLISHABLE_KEY,
             "Authorization": `Bearer ${token}`
           },
-          body: JSON.stringify({ code, active: true, max_uses: 5, uses_count: 0 })
+          body: JSON.stringify({ code, active: true, max_uses: 1, uses_count: 0 })
         });
         if (!res.ok) { alert("Erreur création code : " + await res.text()); return; }
         showToast(`Code créé : ${code}`);
@@ -1093,6 +1116,23 @@
           },
           body: JSON.stringify({ active })
         });
+        loadAllData();
+      } catch (e) {
+        showToast("Erreur réseau");
+      }
+    }
+
+    async function deleteInviteCode(code) {
+      const token = await getValidToken();
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/invite_codes?code=eq.${encodeURIComponent(code)}`, {
+          method: "DELETE",
+          headers: {
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": `Bearer ${token}`
+          }
+        });
+        showToast(`Code ${code} supprimé`);
         loadAllData();
       } catch (e) {
         showToast("Erreur réseau");
