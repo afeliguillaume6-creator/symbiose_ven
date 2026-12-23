@@ -18,7 +18,7 @@
 
       --cash: #047857;
       --credit: #c25e00;
-      --dette: #4338ca;
+      --dette: #1d4ed8;
       --danger: #b91c1c;
     }
 
@@ -227,13 +227,53 @@
       font-weight: 800;
       color: #fff;
       cursor: pointer;
-      opacity: 0.88;
+      opacity: 0.9;
     }
     .mode-btn.active { opacity: 1; border-color: #0f172a; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16); }
     .mode-btn.cash { background: var(--cash); }
     .mode-btn.credit { background: var(--credit); }
     .mode-btn.dette { background: var(--dette); }
     .mode-btn.cancel { background: var(--danger); }
+
+    /* Inline Debtors Panel (Règlement Dette) */
+    .debtors-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .debtors-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .debtors-row {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .debtor-chip {
+      flex: 0 0 auto;
+      min-width: 125px;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      cursor: pointer;
+    }
+    .debtor-chip.selected {
+      background: #eff6ff;
+      border-color: var(--dette);
+      box-shadow: 0 0 0 1px var(--dette);
+    }
+    .debtor-name { font-size: 13px; font-weight: 800; color: var(--text); }
+    .debtor-bal { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .debtor-chip.selected .debtor-bal { color: var(--dette); font-weight: 700; }
 
     /* Quick Amounts */
     .quick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -313,19 +353,22 @@
     .modal-overlay.open { display: flex; }
     .modal {
       width: 100%;
-      max-width: 380px;
+      max-width: 390px;
       background: var(--surface);
       border-radius: 16px;
       padding: 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      max-height: 85vh;
     }
-    .modal h3 { margin: 0; font-size: 16px; }
+    .modal h3 { margin: 0; font-size: 17px; }
+    .modal-scroll { overflow-y: auto; max-height: 300px; }
     .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
     .m-btn { padding: 12px; border-radius: 10px; font-weight: 800; font-size: 14px; cursor: pointer; }
     .m-btn.cancel { border: 1px solid var(--border-strong); background: #fff; color: #334155; }
     .m-btn.save { border: none; background: var(--header); color: #fff; }
+    .m-btn.credit { border: none; background: var(--credit); color: #fff; }
 
     #toast {
       position: fixed;
@@ -343,6 +386,9 @@
       transition: opacity 0.25s;
       z-index: 60;
       white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     #toast.show { opacity: 1; }
   </style>
@@ -430,6 +476,12 @@
         <button class="mode-btn cancel" onclick="openCancelModal()">Annuler</button>
       </div>
 
+      <!-- Sélection client pour Règlement Dette (affiché directement sous les boutons) -->
+      <section id="debtorsPanel" class="debtors-panel hidden">
+        <div class="debtors-title">2. Sélectionnez le client qui rembourse (dettes &gt; 0 F) :</div>
+        <div id="debtorsRow" class="debtors-row"></div>
+      </section>
+
       <div class="quick-grid">
         <button class="q-btn" onclick="setQuick(500)">500 F</button>
         <button class="q-btn" onclick="setQuick(1000)">1 000 F</button>
@@ -459,7 +511,7 @@
         <button class="k-btn eq" onclick="evalExpr()">=</button>
       </div>
 
-      <button id="confirmBtn" class="confirm-btn" onclick="confirmTransaction()">Confirmer • 0 F</button>
+      <button id="confirmBtn" class="confirm-btn" onclick="confirmTransaction()">Confirmer</button>
 
       <section class="recent-card">
         <div class="recent-head">
@@ -471,31 +523,38 @@
     </main>
   </div>
 
-  <!-- Modale Nom du Client (Crédit / Règlement) -->
-  <div id="clientModal" class="modal-overlay" onclick="if(event.target.id==='clientModal') closeModal('clientModal')">
+  <!-- Modale Nouvelle vente à crédit -->
+  <div id="creditModal" class="modal-overlay" onclick="if(event.target.id==='creditModal') closeModal('creditModal')">
     <div class="modal">
-      <h3 id="clientModalTitle">Nom du client</h3>
-
-      <!-- Liste cliquable des créances (affichée en mode Règlement Dette) -->
-      <div id="debtorsPicker" class="hidden" style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
-
+      <h3 style="color: var(--credit);">Nouvelle vente à crédit</h3>
       <div class="field">
-        <label for="clientNameInput">Client concerné</label>
-        <input id="clientNameInput" type="text" placeholder="Ex : Dyba" />
+        <label for="creditNameInput">Nom du client (optionnel si numéro saisi)</label>
+        <input id="creditNameInput" type="text" placeholder="Ex : Sylla" />
+      </div>
+      <div class="field">
+        <label for="creditPhoneInput">Numéro de téléphone (optionnel si nom saisi)</label>
+        <input id="creditPhoneInput" type="tel" placeholder="Ex : 76 12 34 56" />
+      </div>
+      <div class="field">
+        <label for="creditAmountInput">Montant (FCFA)</label>
+        <input id="creditAmountInput" type="number" inputmode="numeric" min="1" placeholder="Ex : 8859" />
       </div>
       <div class="modal-actions">
-        <button class="m-btn cancel" onclick="closeModal('clientModal')">Annuler</button>
-        <button class="m-btn save" onclick="submitWithClient()">Valider</button>
+        <button class="m-btn cancel" onclick="closeModal('creditModal')">Annuler</button>
+        <button class="m-btn credit" onclick="submitCreditModal()">Enregistrer</button>
       </div>
     </div>
   </div>
 
-  <!-- Modale Annuler une vente -->
+  <!-- Modale Annuler une opération -->
   <div id="cancelModal" class="modal-overlay" onclick="if(event.target.id==='cancelModal') closeModal('cancelModal')">
     <div class="modal">
-      <h3 style="color: var(--danger);">Annuler une saisie</h3>
-      <div id="cancelList"></div>
-      <button class="m-btn cancel" style="width:100%;" onclick="closeModal('cancelModal')">Fermer</button>
+      <h3 style="color: var(--danger);">Annuler une opération</h3>
+      <div id="cancelList" class="modal-scroll"></div>
+      <div class="modal-actions">
+        <button class="m-btn cancel" onclick="closeModal('cancelModal')">Fermer</button>
+        <button class="m-btn save" id="cancelConfirmBtn" disabled onclick="confirmCancelSelected()">Confirmer</button>
+      </div>
     </div>
   </div>
 
@@ -509,22 +568,23 @@
     const MODE_LABELS = {
       VENTE_ESPECES: "Vente Espèces",
       VENTE_CREDIT: "Vente Crédit",
-      REGLEMENT_DETTE: "Règlement Dette",
+      REGLEMENT_DETTE: "Règlement Dette — choisissez un client",
       ACHAT_STOCK: "Achat Stock",
       DEPENSE: "Dépense"
     };
 
     let authRole = "OWNER";
-    let authMode = "login"; // login | signup
+    let authMode = "login";
     let currentMode = "VENTE_ESPECES";
     let expr = "";
     let transactions = [];
+    let selectedDebtor = null; // { name, debt }
+    let selectedCancelId = null;
 
     function getSession() {
       try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
     }
 
-    // Clé locale STRICTEMENT isolée par utilisateur
     function getTxKey() {
       const s = getSession();
       return s && s.user_id ? `symbiose_tx_${s.user_id}` : "symbiose_tx_guest";
@@ -544,7 +604,7 @@
       t.textContent = msg;
       t.classList.add("show");
       clearTimeout(window._t);
-      window._t = setTimeout(() => t.classList.remove("show"), 2600);
+      window._t = setTimeout(() => t.classList.remove("show"), 2800);
     }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 
@@ -557,8 +617,6 @@
       const isEmp = r === "EMPLOYE";
       document.getElementById("nameField").classList.toggle("hidden", !(isEmp || authMode === "signup"));
       document.getElementById("codeField").classList.toggle("hidden", !isEmp);
-
-      // Masquer complètement e-mail et mot de passe pour l'employé
       document.getElementById("emailField").classList.toggle("hidden", isEmp);
       document.getElementById("passwordField").classList.toggle("hidden", isEmp);
       document.getElementById("authLinks").classList.toggle("hidden", isEmp);
@@ -602,11 +660,8 @@
         if (authRole === "EMPLOYE") {
           name = document.getElementById("authName").value.trim();
           invite_code = document.getElementById("authCode").value.trim().toUpperCase();
-
           if (!name) { showAuthError("Saisissez votre prénom / nom."); btn.disabled = false; return; }
           if (!invite_code) { showAuthError("Saisissez le code d'accès fourni par le gérant."); btn.disabled = false; return; }
-
-          // Identifiant technique invisible pour Supabase Auth
           email = `${invite_code.toLowerCase()}@employe.symbiose.local`;
           password = `Symbiose_${invite_code}_2026!`;
           isSignup = true;
@@ -651,7 +706,6 @@
           return;
         }
 
-        // Récupérer le profil (role + shop_id) depuis public.profiles
         let role = authRole;
         let shop_id = null;
         try {
@@ -715,19 +769,69 @@
     }
 
     function logout() {
-      const txKey = getTxKey();
-      localStorage.removeItem(txKey);
+      localStorage.removeItem(getTxKey());
       localStorage.removeItem(SESSION_KEY);
       transactions = [];
+      selectedDebtor = null;
       document.getElementById("appScreen").classList.add("hidden");
       document.getElementById("authScreen").classList.remove("hidden");
+    }
+
+    // --- DETTES ---
+    function getDebtorsList() {
+      const map = {};
+      transactions.filter(t => t.status === "valide").forEach(t => {
+        if (!t.client_name) return;
+        const key = t.client_name.trim();
+        if (!map[key]) map[key] = { name: key, debt: 0 };
+        if (t.type === "VENTE_CREDIT") map[key].debt += Number(t.amount || 0);
+        if (t.type === "REGLEMENT_DETTE") map[key].debt -= Number(t.amount || 0);
+      });
+      return Object.values(map).filter(d => d.debt > 0).sort((a, b) => b.debt - a.debt);
+    }
+
+    function renderDebtorsPanel() {
+      const panel = document.getElementById("debtorsPanel");
+      const row = document.getElementById("debtorsRow");
+      if (currentMode !== "REGLEMENT_DETTE") {
+        panel.classList.add("hidden");
+        return;
+      }
+      panel.classList.remove("hidden");
+      const debtors = getDebtorsList();
+      if (selectedDebtor) {
+        const still = debtors.find(d => d.name === selectedDebtor.name);
+        selectedDebtor = still || null;
+      }
+      if (debtors.length === 0) {
+        row.innerHTML = `<div class="tx-sub" style="padding:6px;">Aucune créance en cours.</div>`;
+        return;
+      }
+      row.innerHTML = debtors.map(d => `
+        <button type="button" class="debtor-chip ${selectedDebtor && selectedDebtor.name === d.name ? "selected" : ""}"
+          onclick="selectDebtor('${d.name.replace(/'/g, "\\'")}', ${d.debt})">
+          <div class="debtor-name">${d.name}</div>
+          <div class="debtor-bal">Dette : ${formatCFA(d.debt)} F</div>
+        </button>
+      `).join("");
+    }
+
+    function selectDebtor(name, debt) {
+      selectedDebtor = { name, debt };
+      document.getElementById("dispClientLabel").textContent = `${name} • Max ${formatCFA(debt)} F`;
+      renderDebtorsPanel();
+      updateDisplay();
     }
 
     // --- POS ---
     function setMode(m) {
       currentMode = m;
+      selectedDebtor = null;
       document.querySelectorAll(".mode-btn[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
       document.getElementById("dispModeLabel").textContent = MODE_LABELS[m] || m;
+      document.getElementById("dispClientLabel").textContent = "";
+      renderDebtorsPanel();
+      updateDisplay();
     }
 
     function computeRawAmount() {
@@ -741,12 +845,12 @@
     }
 
     function computeAmount() {
-      const raw = computeRawAmount();
-      return Math.abs(raw);
+      return Math.abs(computeRawAmount());
     }
 
     function updateDisplay() {
       const raw = computeRawAmount();
+      const absAmt = Math.abs(raw);
       const disp = document.getElementById("dispAmount");
       const tag = document.getElementById("dispTag");
       const btn = document.getElementById("confirmBtn");
@@ -755,20 +859,37 @@
         ? (/[+\-*]/.test(expr) ? expr.replace(/\*/g, "×") : `${formatCFA(raw)} F`)
         : "0 F";
 
-      if (raw < 0) {
+      // Règle stricte : impossible de régler au-dessus du crédit accordé
+      const exceedsDebt = currentMode === "REGLEMENT_DETTE" && selectedDebtor && absAmt > selectedDebtor.debt;
+
+      if (exceedsDebt) {
+        disp.style.color = "var(--danger)";
+        tag.textContent = `Dépasse la dette (${formatCFA(selectedDebtor.debt)} F)`;
+        tag.style.background = "#fee2e2";
+        tag.style.color = "#b91c1c";
+        btn.textContent = `Max : ${formatCFA(selectedDebtor.debt)} F`;
+        btn.disabled = true;
+      } else if (raw < 0) {
         disp.style.color = "var(--dette)";
         tag.textContent = `Écart : ${formatCFA(raw)} F (= pour convertir)`;
         tag.style.background = "#eef2ff";
         tag.style.color = "#4338ca";
-        btn.textContent = `Confirmer • ${formatCFA(Math.abs(raw))} F`;
-        btn.disabled = false;
+        btn.textContent = currentMode === "REGLEMENT_DETTE" && !selectedDebtor
+          ? "Confirmer (choisir client)"
+          : `Confirmer • ${formatCFA(absAmt)} F`;
+        btn.disabled = currentMode === "REGLEMENT_DETTE" ? !selectedDebtor : false;
       } else {
         disp.style.color = "var(--text)";
         tag.textContent = "À payer";
         tag.style.background = "#e0f2fe";
         tag.style.color = "#0369a1";
-        btn.textContent = `Confirmer • ${formatCFA(raw)} F`;
-        btn.disabled = currentMode === "REGLEMENT_DETTE" ? false : raw <= 0;
+        if (currentMode === "REGLEMENT_DETTE") {
+          btn.textContent = absAmt > 0 ? `Confirmer • ${formatCFA(absAmt)} F` : "Confirmer";
+          btn.disabled = !selectedDebtor || absAmt <= 0;
+        } else {
+          btn.textContent = absAmt > 0 ? `Confirmer • ${formatCFA(absAmt)} F` : "Confirmer";
+          btn.disabled = absAmt <= 0;
+        }
       }
     }
 
@@ -787,76 +908,48 @@
       updateDisplay();
     }
 
-    function getDebtorsList() {
-      const map = {};
-      transactions.filter(t => t.status === "valide").forEach(t => {
-        if (!t.client_name) return;
-        const key = t.client_name.trim();
-        if (!map[key]) map[key] = { name: key, debt: 0 };
-        if (t.type === "VENTE_CREDIT") map[key].debt += Number(t.amount || 0);
-        if (t.type === "REGLEMENT_DETTE") map[key].debt -= Number(t.amount || 0);
-      });
-      return Object.values(map).filter(d => d.debt > 0).sort((a, b) => b.debt - a.debt);
-    }
-
-    function openDebtorsPicker() {
-      const box = document.getElementById("debtorsPicker");
-      const debtors = getDebtorsList();
-      if (currentMode !== "REGLEMENT_DETTE") {
-        box.classList.add("hidden");
-        box.innerHTML = "";
-        return;
-      }
-      box.classList.remove("hidden");
-      if (debtors.length === 0) {
-        box.innerHTML = `<div class="tx-sub" style="text-align:center; padding:8px;">Aucune créance en cours.</div>`;
-        return;
-      }
-      box.innerHTML = debtors.map(d => `
-        <button type="button" onclick="selectDebtor('${d.name.replace(/'/g, "\\'")}', ${d.debt})"
-          style="display:flex; justify-content:space-between; align-items:center; width:100%; padding:10px 12px; border-radius:10px; border:1px solid #c7d2fe; background:#eef2ff; color:#1e1b4b; font-weight:700; font-size:13px; cursor:pointer;">
-          <span>${d.name}</span>
-          <span style="color:#4338ca;">${formatCFA(d.debt)} F</span>
-        </button>
-      `).join("");
-    }
-
-    function selectDebtor(name, debtAmount) {
-      document.getElementById("clientNameInput").value = name;
-      if (computeAmount() <= 0 && debtAmount > 0) {
-        expr = String(debtAmount);
-        updateDisplay();
-      }
-      showToast(`${name} sélectionné (${formatCFA(debtAmount)} F)`);
-    }
-
     function confirmTransaction() {
       const amt = computeAmount();
+      if (currentMode === "VENTE_CREDIT") {
+        document.getElementById("creditNameInput").value = "";
+        document.getElementById("creditPhoneInput").value = "";
+        document.getElementById("creditAmountInput").value = amt > 0 ? amt : "";
+        document.getElementById("creditModal").classList.add("open");
+        return;
+      }
       if (currentMode === "REGLEMENT_DETTE") {
-        document.getElementById("clientModalTitle").textContent = "Règlement Dette — Choisir un client";
-        document.getElementById("clientNameInput").value = "";
-        openDebtorsPicker();
-        document.getElementById("clientModal").classList.add("open");
+        if (!selectedDebtor) { showToast("Sélectionnez le client qui rembourse"); return; }
+        if (amt <= 0) { showToast("Saisissez le montant réglé"); return; }
+        if (amt > selectedDebtor.debt) {
+          showToast(`Impossible : maximum ${formatCFA(selectedDebtor.debt)} F`);
+          return;
+        }
+        recordTransaction(amt, selectedDebtor.name);
+        selectedDebtor = null;
+        document.getElementById("dispClientLabel").textContent = "";
+        renderDebtorsPanel();
         return;
       }
       if (amt <= 0) return;
-      if (currentMode === "VENTE_CREDIT") {
-        document.getElementById("clientModalTitle").textContent = "Vente Crédit — Nom du client";
-        document.getElementById("clientNameInput").value = "";
-        openDebtorsPicker();
-        document.getElementById("clientModal").classList.add("open");
-        return;
-      }
       recordTransaction(amt, null);
     }
 
-    function submitWithClient() {
-      const name = document.getElementById("clientNameInput").value.trim();
-      if (!name) { showToast("Saisissez le nom du client"); return; }
-      const amt = computeAmount();
-      if (amt <= 0) { showToast("Indiquez le montant réglé"); return; }
-      closeModal("clientModal");
-      recordTransaction(amt, name);
+    function submitCreditModal() {
+      const name = document.getElementById("creditNameInput").value.trim();
+      const phone = document.getElementById("creditPhoneInput").value.trim();
+      const amt = parseInt(document.getElementById("creditAmountInput").value, 10);
+
+      if (!name && !phone) {
+        showToast("Saisissez au moins un nom ou un numéro");
+        return;
+      }
+      if (!amt || amt <= 0) {
+        showToast("Saisissez un montant valide");
+        return;
+      }
+      const clientLabel = name && phone ? `${name} (${phone})` : (name || phone);
+      closeModal("creditModal");
+      recordTransaction(amt, clientLabel);
     }
 
     function recordTransaction(amount, clientName) {
@@ -877,33 +970,51 @@
       saveLocalTx();
       clearExpr();
       renderRecent();
-      showToast(`${MODE_LABELS[tx.type]} : ${formatCFA(amount)} F`);
+      renderDebtorsPanel();
+      showToast(`${MODE_LABELS[tx.type]?.split("—")[0].trim()} : ${formatCFA(amount)} F`);
       syncPending();
     }
 
     function openCancelModal() {
-      const valids = transactions.filter(t => t.status === "valide").slice(0, 10);
+      selectedCancelId = null;
+      document.getElementById("cancelConfirmBtn").disabled = true;
+      const valids = transactions.filter(t => t.status === "valide").slice(0, 20);
       document.getElementById("cancelList").innerHTML = valids.length === 0
         ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie valide à annuler.</div>`
-        : valids.map(t => `
-            <div class="tx-row">
-              <div>
-                <strong>${MODE_LABELS[t.type] || t.type} — ${formatCFA(t.amount)} F</strong>
-                <div class="tx-sub">${new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${t.client_name ? " • " + t.client_name : ""}</div>
+        : valids.map(t => {
+            const hm = new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            return `
+              <div class="tx-row" id="cancelRow_${t.id}" style="cursor:pointer; padding:10px 8px; border-radius:8px;" onclick="selectCancelRow('${t.id}')">
+                <div>
+                  <strong>${MODE_LABELS[t.type]?.split("—")[0].trim() || t.type}</strong>
+                  <div class="tx-sub">${hm}${t.client_name ? " • " + t.client_name : ""}</div>
+                </div>
+                <strong style="color:var(--text);">${formatCFA(t.amount)} F</strong>
               </div>
-              <button class="h-btn" style="color:var(--danger); border-color:#fecaca; background:#fef2f2;" onclick="cancelTx('${t.id}')">Annuler</button>
-            </div>
-          `).join("");
+            `;
+          }).join("");
       document.getElementById("cancelModal").classList.add("open");
     }
 
-    async function cancelTx(id) {
+    function selectCancelRow(id) {
+      selectedCancelId = id;
+      document.querySelectorAll("#cancelList .tx-row").forEach(el => {
+        el.style.background = el.id === `cancelRow_${id}` ? "#fef2f2" : "transparent";
+        el.style.border = el.id === `cancelRow_${id}` ? "1px solid #fecaca" : "none";
+      });
+      document.getElementById("cancelConfirmBtn").disabled = false;
+    }
+
+    async function confirmCancelSelected() {
+      if (!selectedCancelId) return;
+      const id = selectedCancelId;
       const tx = transactions.find(t => t.id === id);
       if (!tx) return;
       tx.status = "annule";
       saveLocalTx();
       closeModal("cancelModal");
       renderRecent();
+      renderDebtorsPanel();
       showToast("Opération annulée");
 
       if (navigator.onLine) {
@@ -930,7 +1041,7 @@
             return `
               <div class="tx-row">
                 <div>
-                  <strong>${MODE_LABELS[t.type] || t.type} — ${formatCFA(t.amount)} F</strong>
+                  <strong>${MODE_LABELS[t.type]?.split("—")[0].trim() || t.type} — ${formatCFA(t.amount)} F</strong>
                   <div class="tx-sub">${hm}${t.client_name ? " • " + t.client_name : ""} • par ${t.created_by_name || "Employé"} • ${t._synced ? "Sync OK" : "En attente"}</div>
                 </div>
                 <span class="tx-status ${t.status === "annule" ? "annule" : ""}">${t.status === "annule" ? "Annulée" : "Valide"}</span>
@@ -982,7 +1093,7 @@
       saveLocalTx();
 
       try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc&limit=50`, {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc&limit=100`, {
           headers: { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` }
         });
         if (res.ok) {
@@ -999,6 +1110,7 @@
         setSyncUI("err", "Erreur sync");
       }
       renderRecent();
+      renderDebtorsPanel();
     }
 
     function bootApp() {
@@ -1011,6 +1123,7 @@
       loadLocalTx();
       updateDisplay();
       renderRecent();
+      renderDebtorsPanel();
       syncPending();
     }
 
