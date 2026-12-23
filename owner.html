@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Symbiose PRO — Gestion & Supervision</title>
+  <title>Symbiose PRO — Tableau de bord Gérant</title>
   <meta name="theme-color" content="#0f172a" />
   <style>
     :root {
@@ -25,9 +25,16 @@
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
     .hidden { display: none !important; }
 
+    /* Header */
     header {
       position: sticky;
       top: 0;
@@ -35,308 +42,560 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 12px 16px;
+      padding: 12px 14px;
       background: var(--header);
       color: #f8fafc;
-      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.2);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.2);
       gap: 8px;
     }
-    .brand { font-weight: 800; letter-spacing: 0.5px; display: flex; align-items: center; gap: 8px; }
-    .badge-role { font-size: 11px; padding: 2px 8px; border-radius: 99px; background: rgba(99, 102, 241, 0.28); color: #c7d2fe; font-weight: 700; }
-    .header-actions { display: flex; align-items: center; gap: 6px; }
-    .refresh-btn, .logout-btn, .ven-btn {
-      font-size: 12px;
+    .brand { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+    .badge-pro {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(99, 102, 241, 0.35);
+      color: #c7d2fe;
       font-weight: 700;
-      padding: 7px 11px;
+    }
+    .header-actions { display: flex; align-items: center; gap: 6px; }
+    .h-btn {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 10px;
       border-radius: 99px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #f8fafc;
-      cursor: pointer;
       text-decoration: none;
+      cursor: pointer;
       white-space: nowrap;
     }
-    .ven-btn { background: #065f46; border-color: #10b981; color: #d1fae5; }
-    .logout-btn { background: transparent; color: #cbd5e1; }
-    .refresh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .h-btn.ven { background: #065f46; border-color: #10b981; color: #d1fae5; }
+    .h-btn.logout { background: transparent; color: #cbd5e1; }
 
-    .auth-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .auth-card {
-      width: 100%;
-      max-width: 380px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 24px 20px;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    main {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
     }
-    .auth-brand { font-size: 20px; font-weight: 800; color: var(--header); display: flex; align-items: center; gap: 8px; }
-    .auth-sub { font-size: 13px; color: var(--muted); margin: 0; }
-    .field label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 6px; }
-    .field input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-alt); color: var(--text); font-size: 15px; outline: none; }
-    .field input:focus { border-color: var(--header); background: #ffffff; }
-    .pw-wrap { position: relative; }
-    .pw-wrap input { padding-right: 78px !important; }
-    .pw-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
-    .auth-btn { width: 100%; padding: 13px; border: none; border-radius: 10px; background: var(--header); color: #ffffff; font-size: 15px; font-weight: 800; cursor: pointer; }
-    .auth-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .auth-links { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .auth-link { background: none; border: none; padding: 0; color: var(--dette); font-size: 12px; font-weight: 700; cursor: pointer; text-decoration: underline; }
-    .auth-error, .auth-info { display: none; font-size: 12px; font-weight: 600; padding: 9px 11px; border-radius: 8px; }
-    .auth-error.show { display: block; color: var(--danger); background: #fee2e2; }
-    .auth-info.show { display: block; color: #166534; background: #dcfce7; }
 
-    main { width: 100%; max-width: 760px; margin: 0 auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
-    .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); padding: 0 2px; }
-    .status-bar.error { color: var(--danger); font-weight: 600; }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      padding: 0 2px;
+    }
 
-    .period-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--surface); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
-    .period-btn { border: none; background: transparent; color: var(--muted); padding: 10px 8px; border-radius: 8px; font-size: 13px; font-weight: 800; cursor: pointer; }
+    /* Period switch */
+    .period-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .period-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .period-btn.active { background: var(--header); color: #ffffff; }
 
-    .net-card { background: var(--header); color: #ffffff; border-radius: 14px; padding: 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-    .net-label { font-size: 12px; color: #94a3b8; font-weight: 600; }
-    .net-value { font-size: 28px; font-weight: 800; margin-top: 2px; letter-spacing: -0.5px; }
-    .net-value.neg { color: #fca5a5; }
-    .net-sub { font-size: 11px; color: #cbd5e1; margin-top: 4px; }
+    /* Hero card */
+    .hero-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+    .hero-label { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    .hero-value { font-size: 34px; font-weight: 800; margin: 6px 0 4px; letter-spacing: -0.5px; }
+    .hero-value.neg { color: #fca5a5; }
+    .hero-sub { font-size: 12px; color: #94a3b8; }
 
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .kpi-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border-strong); border-radius: 12px; padding: 12px 14px; }
+    /* KPI grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
     .kpi-card.cash { border-left-color: var(--cash); }
     .kpi-card.credit { border-left-color: var(--credit); }
     .kpi-card.stock { border-left-color: var(--stock); }
     .kpi-card.expense { border-left-color: var(--expense); }
-    .kpi-card.debt { border-left-color: var(--dette); }
-    .kpi-card.cancel { border-left-color: var(--danger); }
-    .kpi-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .kpi-value { font-size: 20px; font-weight: 800; margin-top: 4px; color: var(--text); }
-    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+    .kpi-card.dette { border-left-color: var(--dette); }
+    .kpi-card.danger { border-left-color: var(--danger); }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 22px; font-weight: 800; margin: 4px 0 2px; }
+    .kpi-sub { font-size: 11px; color: var(--muted); }
 
-    .quick-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .act-btn { border: none; border-radius: 12px; padding: 13px 10px; font-size: 14px; font-weight: 800; color: #ffffff; cursor: pointer; }
-    .act-stock { background: var(--stock); }
-    .act-expense { background: var(--expense); }
+    /* Quick actions */
+    .quick-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .act-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 13px 10px;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .act-btn.stock { background: var(--stock); }
+    .act-btn.expense { background: var(--expense); }
 
-    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-    .tab-btn { padding: 10px 4px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: #334155; font-size: 12px; font-weight: 700; cursor: pointer; }
-    .tab-btn.active { background: #e2e8f0; border-color: var(--header); color: var(--header); }
+    /* Tabs */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+    .tab-btn {
+      padding: 9px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab-btn.active {
+      background: #e2e8f0;
+      border-color: #0f172a;
+      color: #0f172a;
+    }
 
-    .panel { display: none; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
-    .panel.active { display: block; }
-    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; font-weight: 700; color: #334155; }
+    /* Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .empty { font-size: 13px; color: var(--muted); text-align: center; padding: 14px 4px; }
 
-    .filter-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-    .chip { padding: 6px 10px; border-radius: 99px; border: 1px solid var(--border-strong); background: var(--surface-alt); color: #334155; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .chip.active { background: var(--header); border-color: var(--header); color: #ffffff; }
-
-    .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); gap: 10px; }
-    .row:first-of-type { border-top: none; }
-    .row-main { font-size: 14px; font-weight: 700; }
+    .row-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      gap: 8px;
+    }
+    .row-item:first-of-type { border-top: none; }
     .row-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .row-amount { font-size: 15px; font-weight: 800; white-space: nowrap; }
-    .row-amount.cash { color: var(--cash); }
-    .row-amount.credit { color: var(--credit); }
+    .row-amount { font-weight: 800; white-space: nowrap; }
     .row-amount.dette { color: var(--dette); }
-    .row-amount.stock { color: var(--stock); }
+    .row-amount.cash { color: var(--cash); }
     .row-amount.expense { color: var(--expense); }
-    .row-amount.cancel { color: var(--danger); text-decoration: line-through; }
+    .row-amount.stock { color: var(--stock); }
+    .row-amount.danger { color: var(--danger); }
 
-    .pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 99px; margin-left: 4px; vertical-align: middle; }
-    .pill-cancel { background: #fee2e2; color: #991b1b; }
-    .pill-ok { background: #dcfce7; color: #166534; }
-    .pill-warn { background: #fef3c7; color: #92400e; }
-    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 18px 8px; }
+    /* Stock card */
+    .stock-kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .stock-mini {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+    .stock-mini-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .stock-mini-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .stock-mini-val.warn { color: var(--danger); }
+    .stock-mini-val.ok { color: var(--cash); }
 
-    .invite-form { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
-    .invite-form .field { flex: 1; }
-    .invite-gen-btn { padding: 12px 14px; border: none; border-radius: 10px; background: var(--header); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; white-space: nowrap; }
-    .code-banner { display: none; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 12px; padding: 12px; text-align: center; margin-bottom: 12px; }
-    .code-banner.show { display: block; }
-    .code-big { font-size: 26px; font-weight: 900; letter-spacing: 2px; color: var(--dette); margin: 4px 0; }
+    .hint-box {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      color: #0c4a6e;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
 
-    .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 40; }
+    .stock-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .s-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 11px 8px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #ffffff;
+    }
+    .s-btn.primary { background: var(--header); }
+    .s-btn.loss { background: var(--expense); }
+    .s-btn.recount { background: var(--dette); grid-column: 1 / -1; }
+
+    /* Access codes */
+    .code-badge {
+      display: inline-block;
+      font-family: ui-monospace, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      background: #eef2ff;
+      color: #3730a3;
+      padding: 4px 8px;
+      border-radius: 8px;
+    }
+    .btn-sm {
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-sm.dark { background: var(--header); color: #fff; border-color: var(--header); }
+    .btn-sm.danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; }
+
+    /* Modals */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
     .modal-overlay.open { display: flex; }
-    .modal { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25); }
-    .modal h2 { margin: 0; font-size: 18px; }
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+    }
+    .modal h2 { margin: 0; font-size: 17px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #475569; margin-bottom: 5px; }
+    .field input {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      font-size: 15px;
+      color: var(--text);
+      outline: none;
+    }
+    .field input:focus { border-color: var(--header); background: #fff; }
     .modal-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
-    .btn-modal-cancel { padding: 13px; border-radius: 10px; border: 1px solid var(--border-strong); background: #fff; color: #334155; font-weight: 700; cursor: pointer; }
-    .btn-modal-save { padding: 13px; border-radius: 10px; border: none; color: #fff; font-weight: 800; cursor: pointer; }
+    .m-btn {
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .m-btn.cancel { border: 1px solid var(--border-strong); background: #fff; color: #334155; }
+    .m-btn.save { border: none; background: var(--header); color: #fff; }
+    .m-btn.stock { border: none; background: var(--stock); color: #fff; }
+    .m-btn.expense { border: none; background: var(--expense); color: #fff; }
+    .m-btn.dette { border: none; background: var(--dette); color: #fff; }
 
-    #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 99px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 50; white-space: nowrap; }
+    #toast {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 16px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 60;
+      white-space: nowrap;
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    }
     #toast.show { opacity: 1; }
   </style>
 </head>
 <body>
-  <!-- Connexion -->
-  <section id="authScreen" class="auth-screen">
-    <form class="auth-card" onsubmit="handleAuthSubmit(event)">
-      <div class="auth-brand">SYMBIOSE <span class="badge-role">PRO</span></div>
-      <p class="auth-sub">Espace de gestion du gérant : bilans, achats stock, dépenses et accès employés.</p>
-      <div id="authError" class="auth-error"></div>
-      <div id="authInfo" class="auth-info"></div>
-      <div class="field">
-        <label for="loginEmail">E-mail</label>
-        <input id="loginEmail" type="email" autocomplete="email" placeholder="vous@exemple.com" required />
-      </div>
-      <div class="field">
-        <label for="loginPassword">Mot de passe</label>
-        <div class="pw-wrap">
-          <input id="loginPassword" type="password" autocomplete="current-password" minlength="6" placeholder="••••••••" required />
-          <button type="button" class="pw-toggle" onclick="togglePassword('loginPassword', this)">Afficher</button>
-        </div>
-      </div>
-      <button id="loginBtn" type="submit" class="auth-btn">Se connecter</button>
-      <div class="auth-links">
-        <button type="button" id="toggleSignupBtn" class="auth-link" onclick="toggleAuthMode()">Créer un compte</button>
-        <button type="button" class="auth-link" onclick="handlePasswordReset()">Mot de passe oublié ?</button>
-      </div>
-    </form>
-  </section>
+  <header>
+    <div class="brand">SYMBIOSE <span class="badge-pro">PRO</span></div>
+    <div class="header-actions">
+      <a class="h-btn ven" href="./index.html">VEN</a>
+      <button class="h-btn" onclick="loadAllData()">Actualiser</button>
+      <button class="h-btn logout" onclick="logout()">Quitter</button>
+    </div>
+  </header>
 
-  <!-- Dashboard Gérant -->
-  <div id="appScreen" class="hidden">
-    <header>
-      <div class="brand">SYMBIOSE <span class="badge-role">PRO</span></div>
-      <div class="header-actions">
-        <a class="ven-btn" href="./index.html">VEN</a>
-        <button id="refreshBtn" class="refresh-btn" onclick="loadAllData()">Actualiser</button>
-        <button class="logout-btn" onclick="logout()">Quitter</button>
+  <main>
+    <div class="status-bar">
+      <span id="syncStatus">Chargement...</span>
+      <span id="txTotalLabel">0 opération(s)</span>
+    </div>
+
+    <div class="period-switch">
+      <button class="period-btn active" id="pDay" onclick="setPeriod('day')">Bilan du jour</button>
+      <button class="period-btn" id="pAll" onclick="setPeriod('all')">Bilan total</button>
+    </div>
+
+    <section class="hero-card">
+      <div class="hero-label" id="heroLabel">Net en caisse du jour</div>
+      <div class="hero-value" id="heroValue">0 F</div>
+      <div class="hero-sub" id="heroSub">Entrées 0 F − Sorties 0 F</div>
+    </section>
+
+    <section class="kpi-grid">
+      <div class="kpi-card cash">
+        <div class="kpi-label">Entrées (encaissé)</div>
+        <div class="kpi-value" id="kpiIn">0 F</div>
+        <div class="kpi-sub" id="kpiInSub">Espèces 0 F • Régl. 0 F</div>
       </div>
-    </header>
-
-    <main>
-      <div id="statusBar" class="status-bar">
-        <span id="statusText">Chargement...</span>
-        <span id="countText">0 opérations</span>
+      <div class="kpi-card credit">
+        <div class="kpi-label">Ventes à crédit</div>
+        <div class="kpi-value" id="kpiCredit">0 F</div>
+        <div class="kpi-sub" id="kpiCreditSub">0 opération(s)</div>
       </div>
-
-      <div class="period-bar">
-        <button class="period-btn active" data-period="today" onclick="setPeriod('today', this)">Bilan du jour</button>
-        <button class="period-btn" data-period="all" onclick="setPeriod('all', this)">Bilan total</button>
+      <div class="kpi-card stock">
+        <div class="kpi-label">Achat Stock</div>
+        <div class="kpi-value" id="kpiStock">0 F</div>
+        <div class="kpi-sub" id="kpiStockSub">0 achat(s) stock</div>
       </div>
+      <div class="kpi-card expense">
+        <div class="kpi-label">Dépenses</div>
+        <div class="kpi-value" id="kpiExpense">0 F</div>
+        <div class="kpi-sub" id="kpiExpenseSub">0 dépense(s)</div>
+      </div>
+      <div class="kpi-card dette">
+        <div class="kpi-label">Créances dehors (total)</div>
+        <div class="kpi-value" id="kpiDebt">0 F</div>
+        <div class="kpi-sub" id="kpiDebtSub">0 client(s) débiteur(s)</div>
+      </div>
+      <div class="kpi-card danger">
+        <div class="kpi-label">Annulations</div>
+        <div class="kpi-value" id="kpiCancel">0 F</div>
+        <div class="kpi-sub" id="kpiCancelSub">0 annulation(s)</div>
+      </div>
+    </section>
 
-      <section class="net-card">
-        <div>
-          <div id="netLabel" class="net-label">Net en caisse du jour</div>
-          <div id="netValue" class="net-value">0 F</div>
-          <div id="netSub" class="net-sub">Entrées 0 F − Sorties 0 F</div>
-        </div>
-      </section>
+    <div class="quick-row">
+      <button class="act-btn stock" onclick="openOutflowModal('ACHAT_STOCK')">+ Achat Stock</button>
+      <button class="act-btn expense" onclick="openOutflowModal('DEPENSE')">+ Dépense</button>
+    </div>
 
-      <section class="kpi-grid">
-        <div class="kpi-card cash">
-          <div class="kpi-label">Entrées (encaissé)</div>
-          <div id="kpiIn" class="kpi-value">0 F</div>
-          <div id="kpiInSub" class="kpi-sub">Espèces 0 F • Régl. 0 F</div>
-        </div>
-        <div class="kpi-card credit">
-          <div id="kpiCreditLabel" class="kpi-label">Ventes à crédit</div>
-          <div id="kpiCredit" class="kpi-value">0 F</div>
-          <div id="kpiCreditSub" class="kpi-sub">0 opération(s)</div>
-        </div>
-        <div class="kpi-card stock">
-          <div class="kpi-label">Achat Stock</div>
-          <div id="kpiStock" class="kpi-value">0 F</div>
-          <div id="kpiStockSub" class="kpi-sub">0 approvisionnement(s)</div>
-        </div>
-        <div class="kpi-card expense">
-          <div class="kpi-label">Dépenses</div>
-          <div id="kpiExpense" class="kpi-value">0 F</div>
-          <div id="kpiExpenseSub" class="kpi-sub">0 dépense(s)</div>
-        </div>
-        <div class="kpi-card debt">
-          <div class="kpi-label">Créances dehors (total)</div>
-          <div id="kpiDebt" class="kpi-value">0 F</div>
-          <div id="kpiDebtSub" class="kpi-sub">0 client(s) débiteur(s)</div>
-        </div>
-        <div class="kpi-card cancel">
-          <div class="kpi-label">Annulations</div>
-          <div id="kpiCancel" class="kpi-value">0 F</div>
-          <div id="kpiCancelSub" class="kpi-sub">0 annulation(s)</div>
-        </div>
-      </section>
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="debts" onclick="switchTab('debts')">Dettes</button>
+      <button class="tab-btn" data-tab="stock" onclick="switchTab('stock')">Stock</button>
+      <button class="tab-btn" data-tab="journal" onclick="switchTab('journal')">Journal</button>
+      <button class="tab-btn" data-tab="cancelled" onclick="switchTab('cancelled')">Annulées</button>
+      <button class="tab-btn" data-tab="access" onclick="switchTab('access')">Accès</button>
+    </div>
 
-      <div class="quick-actions">
-        <button class="act-btn act-stock" onclick="openOutflowModal('ACHAT_STOCK')">+ Achat Stock</button>
-        <button class="act-btn act-expense" onclick="openOutflowModal('DEPENSE')">+ Dépense</button>
+    <!-- Onglet Dettes -->
+    <section class="panel" id="tab-debts">
+      <div class="panel-header">
+        <span>Clients débiteurs (cumul global)</span>
+        <span id="debtsCount">0</span>
+      </div>
+      <div id="debtsList"></div>
+    </section>
+
+    <!-- Onglet Stock (1 produit : Lait en sachets) -->
+    <section class="panel hidden" id="tab-stock">
+      <div class="panel-header">
+        <span id="stockTitle">Suivi Stock — Lait en sachets</span>
+        <span id="stockUnitPriceBadge" class="code-badge">Prix : non défini</span>
       </div>
 
-      <div class="tabs">
-        <button class="tab-btn active" data-tab="debts" onclick="setTab('debts', this)">Dettes</button>
-        <button class="tab-btn" data-tab="journal" onclick="setTab('journal', this)">Journal</button>
-        <button class="tab-btn" data-tab="cancels" onclick="setTab('cancels', this)">Annulées</button>
-        <button class="tab-btn" data-tab="access" onclick="setTab('access', this)">Accès</button>
+      <div class="hint-box">
+        <strong>Astuce terrain (frigos) :</strong> au démarrage, estimez par contenant (ex. <em>« 1 bac / ½ frigo ≈ X sachets »</em>). Dès qu'un frigo est presque vide, cliquez sur <strong>Recompter / Ajuster</strong> pour écraser l'estimation et passer au réel.
       </div>
 
-      <section id="panel-debts" class="panel active">
-        <div class="panel-header">
-          <span>Clients débiteurs (cumul global)</span>
-          <span id="debtorsCount">0</span>
+      <div class="stock-kpi-grid">
+        <div class="stock-mini">
+          <div class="stock-mini-label">Stock théorique dispo</div>
+          <div class="stock-mini-val" id="stockTheoVal">—</div>
         </div>
-        <div id="debtsList"></div>
-      </section>
+        <div class="stock-mini">
+          <div class="stock-mini-label">Sachets vendus (total)</div>
+          <div class="stock-mini-val" id="stockSoldVal">0</div>
+        </div>
+        <div class="stock-mini">
+          <div class="stock-mini-label">Initial + Achats</div>
+          <div class="stock-mini-val" id="stockInVal">0 + 0</div>
+        </div>
+        <div class="stock-mini">
+          <div class="stock-mini-label">Pertes / Abîmés</div>
+          <div class="stock-mini-val warn" id="stockLossVal">0</div>
+        </div>
+      </div>
 
-      <section id="panel-journal" class="panel">
-        <div class="filter-chips">
-          <button class="chip active" data-filter="ALL" onclick="setTxFilter('ALL', this)">Tout</button>
-          <button class="chip" data-filter="VENTE_ESPECES" onclick="setTxFilter('VENTE_ESPECES', this)">Espèces</button>
-          <button class="chip" data-filter="VENTE_CREDIT" onclick="setTxFilter('VENTE_CREDIT', this)">Crédit</button>
-          <button class="chip" data-filter="REGLEMENT_DETTE" onclick="setTxFilter('REGLEMENT_DETTE', this)">Règlements</button>
-          <button class="chip" data-filter="ACHAT_STOCK" onclick="setTxFilter('ACHAT_STOCK', this)">Achat Stock</button>
-          <button class="chip" data-filter="DEPENSE" onclick="setTxFilter('DEPENSE', this)">Dépenses</button>
-        </div>
-        <div id="journalList"></div>
-      </section>
+      <div id="stockRecountInfo" class="row-sub" style="text-align:center;"></div>
 
-      <section id="panel-cancels" class="panel">
-        <div class="panel-header">
-          <span>Opérations annulées (audit)</span>
-          <span id="cancelsCount">0</span>
-        </div>
-        <div id="cancelsList"></div>
-      </section>
+      <div class="stock-actions">
+        <button class="s-btn primary" onclick="openStockConfigModal()">Régler Prix / Initial</button>
+        <button class="s-btn loss" onclick="openLossModal()">− Déclarer perte</button>
+        <button class="s-btn recount" onclick="openRecountModal()">Recompter / Ajuster (Réel)</button>
+      </div>
+    </section>
 
-      <section id="panel-access" class="panel">
-        <div class="panel-header">
-          <span>Codes d'accès employés (24 h)</span>
-        </div>
-        <form class="invite-form" onsubmit="generateInviteCode(event)">
-          <div class="field">
-            <label for="maxUses">Nombre d'employés</label>
-            <input id="maxUses" type="number" min="1" max="20" value="1" required />
-          </div>
-          <button id="genCodeBtn" type="submit" class="invite-gen-btn">Générer un ID</button>
-        </form>
-        <div id="newCodeBanner" class="code-banner">
-          <div style="font-size:12px;color:#475569;font-weight:600;">Code à transmettre aux employés :</div>
-          <div id="newCodeValue" class="code-big"></div>
-          <div id="newCodeMeta" style="font-size:11px;color:#64748b;"></div>
-        </div>
-        <div id="invitesList"></div>
-      </section>
-    </main>
-  </div>
+    <!-- Onglet Journal -->
+    <section class="panel hidden" id="tab-journal">
+      <div class="panel-header">
+        <span>Journal des opérations valides</span>
+        <span id="journalCount">0</span>
+      </div>
+      <div id="journalList"></div>
+    </section>
+
+    <!-- Onglet Annulées -->
+    <section class="panel hidden" id="tab-cancelled">
+      <div class="panel-header">
+        <span>Opérations annulées</span>
+        <span id="cancelledCount">0</span>
+      </div>
+      <div id="cancelledList"></div>
+    </section>
+
+    <!-- Onglet Accès -->
+    <section class="panel hidden" id="tab-access">
+      <div class="panel-header">
+        <span>Codes d'accès Employé</span>
+        <button class="btn-sm dark" onclick="createInviteCode()">+ Nouveau code</button>
+      </div>
+      <div id="codesList"></div>
+    </section>
+  </main>
 
   <!-- Modale Achat Stock / Dépense -->
   <div id="outflowModal" class="modal-overlay" onclick="if(event.target.id==='outflowModal') closeOutflowModal()">
-    <form class="modal" onsubmit="saveOutflow(event)">
-      <h2 id="outflowTitle">Achat Stock</h2>
+    <div class="modal">
+      <h2 id="outflowTitle">Enregistrer une sortie</h2>
       <div class="field">
         <label for="outflowAmount">Montant (FCFA)</label>
-        <input id="outflowAmount" type="number" inputmode="numeric" min="1" step="1" placeholder="Ex : 25000" required />
+        <input id="outflowAmount" type="number" inputmode="numeric" min="1" placeholder="Ex : 5000" />
+      </div>
+      <div class="field" id="outflowQtyField">
+        <label for="outflowQty">Quantité reçue (nombre de sachets)</label>
+        <input id="outflowQty" type="number" inputmode="numeric" min="0" placeholder="Ex : 100 (optionnel)" />
       </div>
       <div class="field">
-        <label id="outflowNoteLabel" for="outflowNote">Fournisseur / détail</label>
-        <input id="outflowNote" type="text" placeholder="Ex : Grossiste riz, transport..." autocomplete="off" />
+        <label for="outflowNote" id="outflowNoteLabel">Note / fournisseur</label>
+        <input id="outflowNote" type="text" placeholder="Ex : Lait" />
       </div>
       <div class="modal-actions">
-        <button type="button" class="btn-modal-cancel" onclick="closeOutflowModal()">Annuler</button>
-        <button id="outflowSaveBtn" type="submit" class="btn-modal-save">Enregistrer</button>
+        <button class="m-btn cancel" onclick="closeOutflowModal()">Annuler</button>
+        <button id="outflowSaveBtn" class="m-btn stock" onclick="saveOutflow()">Enregistrer</button>
       </div>
-    </form>
+    </div>
+  </div>
+
+  <!-- Modale Config Stock (Prix unitaire + Stock initial) -->
+  <div id="stockConfigModal" class="modal-overlay" onclick="if(event.target.id==='stockConfigModal') closeModal('stockConfigModal')">
+    <div class="modal">
+      <h2>Paramètres du produit (Lait)</h2>
+      <div class="field">
+        <label for="cfgName">Nom du produit</label>
+        <input id="cfgName" type="text" placeholder="Lait en sachets" />
+      </div>
+      <div class="field">
+        <label for="cfgUnitPrice">Prix unitaire d'un sachet (FCFA)</label>
+        <input id="cfgUnitPrice" type="number" inputmode="numeric" min="1" placeholder="Ex : 250 ou 500" />
+      </div>
+      <div class="field">
+        <label for="cfgInitialQty">Stock initial estimé (en sachets)</label>
+        <input id="cfgInitialQty" type="number" inputmode="numeric" min="0" placeholder="Estimez par bac / frigo" />
+      </div>
+      <div class="modal-actions">
+        <button class="m-btn cancel" onclick="closeModal('stockConfigModal')">Annuler</button>
+        <button class="m-btn save" onclick="saveStockConfig()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Déclarer Perte -->
+  <div id="lossModal" class="modal-overlay" onclick="if(event.target.id==='lossModal') closeModal('lossModal')">
+    <div class="modal">
+      <h2 style="color: var(--expense);">Déclarer des sachets perdus / abîmés</h2>
+      <div class="field">
+        <label for="lossQtyInput">Nombre de sachets (percés, fuites, tournés)</label>
+        <input id="lossQtyInput" type="number" inputmode="numeric" min="1" placeholder="Ex : 2" />
+      </div>
+      <div class="modal-actions">
+        <button class="m-btn cancel" onclick="closeModal('lossModal')">Annuler</button>
+        <button class="m-btn expense" onclick="saveLoss()">Retirer du stock</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Recompter / Ajuster -->
+  <div id="recountModal" class="modal-overlay" onclick="if(event.target.id==='recountModal') closeModal('recountModal')">
+    <div class="modal">
+      <h2 style="color: var(--dette);">Recompter le stock réel</h2>
+      <div id="recountPreview" class="hint-box"></div>
+      <div class="field">
+        <label for="recountRealQty">Quantité réellement comptée dans les frigos</label>
+        <input id="recountRealQty" type="number" inputmode="numeric" min="0" placeholder="Ex : 12" />
+      </div>
+      <div class="modal-actions">
+        <button class="m-btn cancel" onclick="closeModal('recountModal')">Annuler</button>
+        <button class="m-btn dette" onclick="saveRecount()">Valider le réel</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast"></div>
@@ -344,7 +603,6 @@
   <script>
     const SUPABASE_URL = "https://ocgqzpezzlqfyhyzfncp.supabase.co";
     const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_HJzY-AtDpqo86a_v0mQSsw_WRodq816";
-    const CACHE_KEY = "symbiose_owner_cache_v2";
     const SESSION_KEY = "symbiose_auth_session_v1";
 
     const ACTION_LABELS = {
@@ -355,455 +613,454 @@
       DEPENSE: "Dépense"
     };
 
-    let signupMode = false;
+    let period = "day";
+    let activeTab = "debts";
     let currentOutflowType = "ACHAT_STOCK";
-
-    let state = {
-      period: "today",
-      tab: "debts",
-      txFilter: "ALL",
-      transactions: [],
-      invites: [],
-      lastSync: null
-    };
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
-    }
-
-    function translateAuthError(msg) {
-      const m = String(msg || "").toLowerCase();
-      if (m.includes("invalid login credentials")) return "E-mail ou mot de passe incorrect.";
-      if (m.includes("email not confirmed")) return "Adresse e-mail non confirmée. Vérifiez votre boîte mail.";
-      if (m.includes("user already registered") || m.includes("already been registered")) return "Un compte existe déjà avec cet e-mail.";
-      if (m.includes("password should be at least")) return "Le mot de passe doit contenir au moins 6 caractères.";
-      if (m.includes("rate limit") || m.includes("too many requests")) return "Trop de tentatives. Patientez quelques instants.";
-      return msg || "Erreur de connexion.";
-    }
-
-    function togglePassword(inputId, btn) {
-      const input = document.getElementById(inputId);
-      const isHidden = input.type === "password";
-      input.type = isHidden ? "text" : "password";
-      btn.textContent = isHidden ? "Masquer" : "Afficher";
-    }
-
-    function toggleAuthMode() {
-      hideAuthError(); hideAuthInfo();
-      signupMode = !signupMode;
-      document.getElementById("loginBtn").textContent = signupMode ? "Créer mon compte" : "Se connecter";
-      document.getElementById("toggleSignupBtn").textContent = signupMode ? "J'ai déjà un compte" : "Créer un compte";
-    }
+    let transactions = [];
+    let inviteCodes = [];
+    let stockRow = { id: "main", name: "Lait en sachets", unit_price: 0, initial_qty: 0, bought_qty: 0, loss_qty: 0, counted_qty: null, counted_at: null };
 
     function getSession() {
       try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
     }
 
-    function saveSession(data) {
-      const expiresAt = Date.now() + (Number(data.expires_in || 3600) - 60) * 1000;
-      const session = {
-        access_token: data.access_token,
-        refresh_token: data.refresh_token,
-        expires_at: expiresAt,
-        email: data.user?.email || "",
-        user_id: data.user?.id || "",
-        role: "GERANT",
-        name: "Gérant"
-      };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-      return session;
-    }
-
-    function clearSession() { localStorage.removeItem(SESSION_KEY); }
-    function showAuthError(msg) { hideAuthInfo(); const el = document.getElementById("authError"); el.textContent = msg; el.classList.add("show"); }
-    function hideAuthError() { const el = document.getElementById("authError"); el.textContent = ""; el.classList.remove("show"); }
-    function showAuthInfo(msg) { hideAuthError(); const el = document.getElementById("authInfo"); el.textContent = msg; el.classList.add("show"); }
-    function hideAuthInfo() { const el = document.getElementById("authInfo"); el.textContent = ""; el.classList.remove("show"); }
-
-    function showScreen(loggedIn) {
-      document.getElementById("authScreen").classList.toggle("hidden", loggedIn);
-      document.getElementById("appScreen").classList.toggle("hidden", !loggedIn);
-    }
-
-    async function handleAuthSubmit(e) {
-      e.preventDefault();
-      hideAuthError(); hideAuthInfo();
-      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-      const password = document.getElementById("loginPassword").value;
-      const btn = document.getElementById("loginBtn");
-
-      if (!navigator.onLine) { showAuthError("Connexion internet requise."); return; }
-
-      btn.disabled = true;
-      btn.textContent = signupMode ? "Création..." : "Connexion...";
-      try {
-        const url = signupMode ? `${SUPABASE_URL}/auth/v1/signup` : `${SUPABASE_URL}/auth/v1/token?grant_type=password`;
-        const body = signupMode ? { email, password, data: { role: "manager" } } : { email, password };
-        const res = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
-          body: JSON.stringify(body)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error_description || data.msg || data.error || "Erreur");
-
-        if (data.access_token) {
-          saveSession(data);
-          showScreen(true);
-          loadCache();
-          render();
-          loadAllData();
-        } else {
-          showAuthInfo("Compte créé. Confirmez votre e-mail avant de vous connecter.");
-          toggleAuthMode();
-        }
-      } catch (err) {
-        showAuthError(translateAuthError(err.message));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = signupMode ? "Créer mon compte" : "Se connecter";
+    function guardAuth() {
+      const s = getSession();
+      if (!s || !s.access_token || s.role === "EMPLOYE") {
+        window.location.href = "./index.html";
+        return false;
       }
+      return true;
     }
 
-    async function handlePasswordReset() {
-      hideAuthError(); hideAuthInfo();
-      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
-      if (!email) { showAuthError("Saisissez d'abord votre e-mail."); return; }
-      try {
-        const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
-          body: JSON.stringify({ email })
-        });
-        if (!res.ok) throw new Error("Envoi impossible");
-        showAuthInfo("Si un compte existe, un lien de réinitialisation a été envoyé.");
-      } catch (err) {
-        showAuthError(translateAuthError(err.message));
-      }
-    }
-
-    async function getValidAccessToken() {
-      const session = getSession();
-      if (!session) return null;
-      if (Date.now() < session.expires_at) return session.access_token;
-      if (!navigator.onLine || !session.refresh_token) return session.access_token;
+    async function getValidToken() {
+      const s = getSession();
+      if (!s) return null;
+      if (Date.now() < s.expires_at) return s.access_token;
+      if (!s.refresh_token || !navigator.onLine) return s.access_token;
       try {
         const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
           method: "POST",
           headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY },
-          body: JSON.stringify({ refresh_token: session.refresh_token })
+          body: JSON.stringify({ refresh_token: s.refresh_token })
         });
-        if (!res.ok) { clearSession(); return null; }
-        return saveSession(await res.json()).access_token;
+        if (!res.ok) return s.access_token;
+        const data = await res.json();
+        s.access_token = data.access_token;
+        s.refresh_token = data.refresh_token || s.refresh_token;
+        s.expires_at = Date.now() + (Number(data.expires_in || 3600) - 60) * 1000;
+        localStorage.setItem(SESSION_KEY, JSON.stringify(s));
+        return s.access_token;
       } catch {
-        return session.access_token;
+        return s.access_token;
       }
     }
 
     function logout() {
-      clearSession();
-      showScreen(false);
-      document.getElementById("loginPassword").value = "";
+      localStorage.removeItem(SESSION_KEY);
+      window.location.href = "./index.html";
     }
 
-    function formatCFA(n) { return Number(n || 0).toLocaleString("fr-FR") + " F"; }
-    function formatDateTime(iso) {
-      if (!iso) return "";
+    function formatCFA(n) { return Number(n || 0).toLocaleString("fr-FR"); }
+    function formatNum(n) { return Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 }); }
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(window._t);
+      window._t = setTimeout(() => t.classList.remove("show"), 2800);
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+
+    function setPeriod(p) {
+      period = p;
+      document.getElementById("pDay").classList.toggle("active", p === "day");
+      document.getElementById("pAll").classList.toggle("active", p === "all");
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      ["debts", "stock", "journal", "cancelled", "access"].forEach(id => {
+        document.getElementById("tab-" + id).classList.toggle("hidden", id !== tab);
+      });
+    }
+
+    function isToday(iso) {
+      if (!iso) return false;
       const d = new Date(iso);
-      return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " à " + d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const now = new Date();
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
     }
 
-    function setPeriod(p, btn) {
-      state.period = p;
-      document.querySelectorAll(".period-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      render();
-    }
+    async function loadAllData() {
+      if (!guardAuth()) return;
+      const token = await getValidToken();
+      const headers = { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` };
+      document.getElementById("syncStatus").textContent = "Actualisation...";
 
-    function setTab(t, btn) {
-      state.tab = t;
-      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
-      document.getElementById("panel-" + t).classList.add("active");
-    }
+      try {
+        const [txRes, stockRes, codesRes] = await Promise.all([
+          fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc&limit=500`, { headers }),
+          fetch(`${SUPABASE_URL}/rest/v1/product_stock?id=eq.main&select=*`, { headers }),
+          fetch(`${SUPABASE_URL}/rest/v1/invite_codes?select=*&order=created_at.desc`, { headers })
+        ]);
 
-    function setTxFilter(f, btn) {
-      state.txFilter = f;
-      document.querySelectorAll(".chip").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      render();
-    }
+        if (txRes.ok) transactions = await txRes.json();
+        if (stockRes.ok) {
+          const rows = await stockRes.json();
+          if (rows.length > 0) stockRow = rows[0];
+        }
+        if (codesRes.ok) inviteCodes = await codesRes.json();
 
-    function filterByPeriod(txs) {
-      if (state.period === "all") return txs;
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      return txs.filter(t => new Date(t.created_at) >= start);
-    }
-
-    function computeDebts(allTxs) {
-      const map = new Map();
-      for (const tx of allTxs) {
-        if (tx.status !== "valide") continue;
-        if (tx.type !== "VENTE_CREDIT" && tx.type !== "REGLEMENT_DETTE") continue;
-        const key = tx.client_id || tx.client_name || "Inconnu";
-        const name = tx.client_name || "Client sans nom";
-        if (!map.has(key)) map.set(key, { key, name, debt: 0, lastTx: tx.created_at });
-        const entry = map.get(key);
-        if (tx.type === "VENTE_CREDIT") entry.debt += Number(tx.amount || 0);
-        if (tx.type === "REGLEMENT_DETTE") entry.debt -= Number(tx.amount || 0);
-        if (new Date(tx.created_at) > new Date(entry.lastTx)) entry.lastTx = tx.created_at;
+        const nowStr = new Date().toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " à " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+        document.getElementById("syncStatus").textContent = `À jour • ${nowStr}`;
+      } catch (e) {
+        console.error(e);
+        document.getElementById("syncStatus").textContent = "Erreur réseau";
       }
-      return Array.from(map.values()).filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
+      renderAll();
     }
 
-    function render() {
-      const isToday = state.period === "today";
-      const periodTxs = filterByPeriod(state.transactions);
-      const valid = periodTxs.filter(t => t.status === "valide");
-      const cancelled = periodTxs.filter(t => t.status === "annule");
+    function getStockMetrics() {
+      const unitPrice = Number(stockRow.unit_price || 0);
+      const initialQty = Number(stockRow.initial_qty || 0);
+      const boughtQty = Number(stockRow.bought_qty || 0);
+      const lossQty = Number(stockRow.loss_qty || 0);
 
-      const cashSales = valid.filter(t => t.type === "VENTE_ESPECES").reduce((s, t) => s + Number(t.amount || 0), 0);
-      const debtPayments = valid.filter(t => t.type === "REGLEMENT_DETTE").reduce((s, t) => s + Number(t.amount || 0), 0);
-      const creditList = valid.filter(t => t.type === "VENTE_CREDIT");
-      const creditTotal = creditList.reduce((s, t) => s + Number(t.amount || 0), 0);
-      const stockList = valid.filter(t => t.type === "ACHAT_STOCK");
-      const stockTotal = stockList.reduce((s, t) => s + Number(t.amount || 0), 0);
-      const expenseList = valid.filter(t => t.type === "DEPENSE");
-      const expenseTotal = expenseList.reduce((s, t) => s + Number(t.amount || 0), 0);
-      const cancelTotal = cancelled.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const salesTotalCFA = transactions
+        .filter(t => t.status === "valide" && (t.type === "VENTE_ESPECES" || t.type === "VENTE_CREDIT"))
+        .reduce((s, t) => s + Number(t.amount || 0), 0);
 
-      const totalIn = cashSales + debtPayments;
-      const totalOut = stockTotal + expenseTotal;
+      const soldQty = unitPrice > 0 ? salesTotalCFA / unitPrice : 0;
+      const theoQty = initialQty + boughtQty - soldQty - lossQty;
+
+      return { unitPrice, initialQty, boughtQty, lossQty, soldQty, theoQty, salesTotalCFA };
+    }
+
+    function renderAll() {
+      const filtered = period === "day" ? transactions.filter(t => isToday(t.created_at)) : transactions;
+      const valid = filtered.filter(t => t.status === "valide");
+      const cancelled = filtered.filter(t => t.status === "annule");
+
+      const cashIn = valid.filter(t => t.type === "VENTE_ESPECES").reduce((s, t) => s + Number(t.amount || 0), 0);
+      const debtIn = valid.filter(t => t.type === "REGLEMENT_DETTE").reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalIn = cashIn + debtIn;
+      const creditTxs = valid.filter(t => t.type === "VENTE_CREDIT");
+      const stockTxs = valid.filter(t => t.type === "ACHAT_STOCK");
+      const expTxs = valid.filter(t => t.type === "DEPENSE");
+
+      const creditSum = creditTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const stockSum = stockTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const expSum = expTxs.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const cancelSum = cancelled.reduce((s, t) => s + Number(t.amount || 0), 0);
+      const totalOut = stockSum + expSum;
       const net = totalIn - totalOut;
 
-      const debtors = computeDebts(state.transactions);
-      const totalDebt = debtors.reduce((s, c) => s + c.debt, 0);
+      document.getElementById("txTotalLabel").textContent = `${filtered.length} opération(s)`;
+      document.getElementById("heroLabel").textContent = period === "day" ? "Net en caisse du jour" : "Net en caisse total";
+      const heroVal = document.getElementById("heroValue");
+      heroVal.textContent = `${formatCFA(net)} F`;
+      heroVal.classList.toggle("neg", net < 0);
+      document.getElementById("heroSub").textContent = `Entrées ${formatCFA(totalIn)} F − Sorties ${formatCFA(totalOut)} F`;
 
-      document.getElementById("netLabel").textContent = isToday ? "Net en caisse du jour" : "Trésorerie nette cumulée (Bilan total)";
-      const netEl = document.getElementById("netValue");
-      netEl.textContent = formatCFA(net);
-      netEl.classList.toggle("neg", net < 0);
-      document.getElementById("netSub").textContent = `Entrées ${formatCFA(totalIn)} − Sorties ${formatCFA(totalOut)}`;
-
-      document.getElementById("kpiIn").textContent = formatCFA(totalIn);
-      document.getElementById("kpiInSub").textContent = `Espèces ${formatCFA(cashSales)} • Régl. ${formatCFA(debtPayments)}`;
-      document.getElementById("kpiCreditLabel").textContent = isToday ? "Ventes à crédit" : "Ventes à crédit (CA crédit)";
-      document.getElementById("kpiCredit").textContent = formatCFA(creditTotal);
-      document.getElementById("kpiCreditSub").textContent = `${creditList.length} opération(s)`;
-      document.getElementById("kpiStock").textContent = formatCFA(stockTotal);
-      document.getElementById("kpiStockSub").textContent = `${stockList.length} achat(s) stock`;
-      document.getElementById("kpiExpense").textContent = formatCFA(expenseTotal);
-      document.getElementById("kpiExpenseSub").textContent = `${expenseList.length} dépense(s)`;
-      document.getElementById("kpiDebt").textContent = formatCFA(totalDebt);
-      document.getElementById("kpiDebtSub").textContent = `${debtors.length} client(s) débiteur(s)`;
-      document.getElementById("kpiCancel").textContent = formatCFA(cancelTotal);
+      document.getElementById("kpiIn").textContent = `${formatCFA(totalIn)} F`;
+      document.getElementById("kpiInSub").textContent = `Espèces ${formatCFA(cashIn)} F • Régl. ${formatCFA(debtIn)} F`;
+      document.getElementById("kpiCredit").textContent = `${formatCFA(creditSum)} F`;
+      document.getElementById("kpiCreditSub").textContent = `${creditTxs.length} opération(s)`;
+      document.getElementById("kpiStock").textContent = `${formatCFA(stockSum)} F`;
+      document.getElementById("kpiStockSub").textContent = `${stockTxs.length} achat(s) stock`;
+      document.getElementById("kpiExpense").textContent = `${formatCFA(expSum)} F`;
+      document.getElementById("kpiExpenseSub").textContent = `${expTxs.length} dépense(s)`;
+      document.getElementById("kpiCancel").textContent = `${formatCFA(cancelSum)} F`;
       document.getElementById("kpiCancelSub").textContent = `${cancelled.length} annulation(s)`;
-      document.getElementById("countText").textContent = `${periodTxs.length} opération(s)`;
 
-      document.getElementById("debtorsCount").textContent = `${debtors.length}`;
+      // Dettes globales (indépendantes de la période)
+      const debtMap = {};
+      transactions.filter(t => t.status === "valide").forEach(t => {
+        if (!t.client_name && !t.client_id) return;
+        const key = t.client_name || t.client_id;
+        if (!debtMap[key]) debtMap[key] = { name: key, debt: 0, lastAt: t.created_at };
+        if (t.type === "VENTE_CREDIT") debtMap[key].debt += Number(t.amount || 0);
+        if (t.type === "REGLEMENT_DETTE") debtMap[key].debt -= Number(t.amount || 0);
+        if (new Date(t.created_at) > new Date(debtMap[key].lastAt)) debtMap[key].lastAt = t.created_at;
+      });
+      const debtors = Object.values(debtMap).filter(d => d.debt > 0).sort((a, b) => b.debt - a.debt);
+      const totalDebt = debtors.reduce((s, d) => s + d.debt, 0);
+      document.getElementById("kpiDebt").textContent = `${formatCFA(totalDebt)} F`;
+      document.getElementById("kpiDebtSub").textContent = `${debtors.length} client(s) débiteur(s)`;
+      document.getElementById("debtsCount").textContent = debtors.length;
       document.getElementById("debtsList").innerHTML = debtors.length === 0
         ? `<div class="empty">Aucune dette en cours.</div>`
-        : debtors.map(c => `
-            <div class="row">
-              <div><div class="row-main">${c.name}</div><div class="row-sub">Dernière opération : ${formatDateTime(c.lastTx)}</div></div>
-              <div class="row-amount dette">${formatCFA(c.debt)}</div>
+        : debtors.map(d => {
+            const dt = new Date(d.lastAt).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " à " + new Date(d.lastAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            return `
+              <div class="row-item">
+                <div><strong>${d.name}</strong><div class="row-sub">Dernière opération : ${dt}</div></div>
+                <span class="row-amount dette">${formatCFA(d.debt)} F</span>
+              </div>
+            `;
+          }).join("");
+
+      // Stock
+      const m = getStockMetrics();
+      document.getElementById("stockTitle").textContent = `Suivi Stock — ${stockRow.name || "Lait en sachets"}`;
+      document.getElementById("stockUnitPriceBadge").textContent = m.unitPrice > 0 ? `${formatCFA(m.unitPrice)} F / sachet` : "Prix : non défini";
+      const theoEl = document.getElementById("stockTheoVal");
+      theoEl.textContent = m.unitPrice > 0 ? `${formatNum(m.theoQty)} sachets` : "Définir prix";
+      theoEl.classList.remove("warn", "ok");
+      if (m.unitPrice > 0) theoEl.classList.add(m.theoQty < 0 ? "warn" : "ok");
+      document.getElementById("stockSoldVal").textContent = m.unitPrice > 0 ? formatNum(m.soldQty) : "—";
+      document.getElementById("stockInVal").textContent = `${formatNum(m.initialQty)} + ${formatNum(m.boughtQty)}`;
+      document.getElementById("stockLossVal").textContent = formatNum(m.lossQty);
+      document.getElementById("stockRecountInfo").textContent = stockRow.counted_at
+        ? `Dernier recomptage réel : ${formatNum(stockRow.counted_qty)} sachets le ${new Date(stockRow.counted_at).toLocaleDateString("fr-FR")}`
+        : "Aucun recomptage réel effectué pour l'instant.";
+
+      // Journal
+      document.getElementById("journalCount").textContent = valid.length;
+      document.getElementById("journalList").innerHTML = valid.length === 0
+        ? `<div class="empty">Aucune opération valide.</div>`
+        : valid.map(t => {
+            const dt = new Date(t.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            const cls = t.type === "ACHAT_STOCK" ? "stock" : t.type === "DEPENSE" ? "expense" : t.type === "REGLEMENT_DETTE" ? "dette" : "cash";
+            const sign = (t.type === "ACHAT_STOCK" || t.type === "DEPENSE") ? "− " : "";
+            return `
+              <div class="row-item">
+                <div>
+                  <strong>${ACTION_LABELS[t.type] || t.type}</strong>
+                  <div class="row-sub">${dt}${t.client_name ? " • " + t.client_name : ""}${t.created_by_name ? " • par " + t.created_by_name : ""}</div>
+                </div>
+                <span class="row-amount ${cls}">${sign}${formatCFA(t.amount)} F</span>
+              </div>
+            `;
+          }).join("");
+
+      // Annulées
+      document.getElementById("cancelledCount").textContent = cancelled.length;
+      document.getElementById("cancelledList").innerHTML = cancelled.length === 0
+        ? `<div class="empty">Aucune opération annulée.</div>`
+        : cancelled.map(t => {
+            const dt = new Date(t.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" }) + " " + new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            return `
+              <div class="row-item">
+                <div>
+                  <strong>${ACTION_LABELS[t.type] || t.type}</strong>
+                  <div class="row-sub">${dt}${t.client_name ? " • " + t.client_name : ""}</div>
+                </div>
+                <span class="row-amount danger">${formatCFA(t.amount)} F</span>
+              </div>
+            `;
+          }).join("");
+
+      // Codes d'accès
+      document.getElementById("codesList").innerHTML = inviteCodes.length === 0
+        ? `<div class="empty">Aucun code d'accès créé.</div>`
+        : inviteCodes.map(c => `
+            <div class="row-item">
+              <div>
+                <span class="code-badge">${c.code}</span>
+                <div class="row-sub">${c.active ? "Actif" : "Désactivé"} • Utilisé ${c.uses_count || 0} / ${c.max_uses || 1} fois</div>
+              </div>
+              <button class="btn-sm ${c.active ? "danger" : "dark"}" onclick="toggleInviteCode('${c.code}', ${!c.active})">${c.active ? "Désactiver" : "Activer"}</button>
             </div>
           `).join("");
-
-      const filtered = state.txFilter === "ALL" ? periodTxs : periodTxs.filter(t => t.type === state.txFilter);
-      document.getElementById("journalList").innerHTML = filtered.length === 0
-        ? `<div class="empty">Aucune opération sur cette période.</div>`
-        : filtered.map(tx => {
-            const isCancel = tx.status === "annule";
-            const isOutflow = tx.type === "ACHAT_STOCK" || tx.type === "DEPENSE";
-            const cls = isCancel ? "cancel" : tx.type === "VENTE_ESPECES" ? "cash" : tx.type === "VENTE_CREDIT" ? "credit" : tx.type === "REGLEMENT_DETTE" ? "dette" : tx.type === "ACHAT_STOCK" ? "stock" : "expense";
-            const detail = tx.client_name || tx.note || "";
-            const author = tx.created_by_name ? ` • par ${tx.created_by_name}` : "";
-            const badge = isCancel ? `<span class="pill pill-cancel">Annulé</span>` : "";
-            return `
-              <div class="row">
-                <div><div class="row-main">${ACTION_LABELS[tx.type] || tx.type}${badge}</div><div class="row-sub">${formatDateTime(tx.created_at)}${detail ? " • " + detail : ""}${author}</div></div>
-                <div class="row-amount ${cls}">${isOutflow ? "− " : ""}${formatCFA(tx.amount)}</div>
-              </div>
-            `;
-          }).join("");
-
-      document.getElementById("cancelsCount").textContent = `${cancelled.length}`;
-      document.getElementById("cancelsList").innerHTML = cancelled.length === 0
-        ? `<div class="empty">Aucune annulation sur cette période.</div>`
-        : cancelled.map(tx => {
-            const detail = tx.client_name || tx.note || "";
-            const author = tx.created_by_name ? ` • par ${tx.created_by_name}` : "";
-            const cTime = tx.cancelled_at ? ` • Annulé le ${formatDateTime(tx.cancelled_at)}` : "";
-            return `
-              <div class="row">
-                <div><div class="row-main">${ACTION_LABELS[tx.type] || tx.type}${detail ? " • " + detail : ""}</div><div class="row-sub">Saisi le ${formatDateTime(tx.created_at)}${author}${cTime}</div></div>
-                <div class="row-amount cancel">${formatCFA(tx.amount)}</div>
-              </div>
-            `;
-          }).join("");
-
-      const invitesEl = document.getElementById("invitesList");
-      invitesEl.innerHTML = state.invites.length === 0
-        ? `<div class="empty">Aucun code généré.</div>`
-        : state.invites.map(inv => {
-            const expired = new Date(inv.expires_at) <= new Date();
-            const full = inv.used_count >= inv.max_uses;
-            const badge = full ? `<span class="pill pill-cancel">Épuisé</span>` : expired ? `<span class="pill pill-warn">Expiré</span>` : `<span class="pill pill-ok">Actif</span>`;
-            return `<div class="row"><div><div class="row-main">${inv.code} ${badge}</div><div class="row-sub">Utilisé ${inv.used_count}/${inv.max_uses} • Expire le ${formatDateTime(inv.expires_at)}</div></div></div>`;
-          }).join("");
     }
 
+    // Achat Stock / Dépense
     function openOutflowModal(type) {
       currentOutflowType = type;
       const isStock = type === "ACHAT_STOCK";
       document.getElementById("outflowTitle").textContent = isStock ? "Enregistrer un Achat Stock" : "Enregistrer une Dépense";
       document.getElementById("outflowTitle").style.color = isStock ? "var(--stock)" : "var(--expense)";
       document.getElementById("outflowNoteLabel").textContent = isStock ? "Fournisseur / marchandise" : "Motif de la dépense";
-      document.getElementById("outflowNote").placeholder = isStock ? "Ex : Grossiste riz, cartons..." : "Ex : Électricité, transport...";
-      document.getElementById("outflowSaveBtn").style.background = isStock ? "var(--stock)" : "var(--expense)";
+      document.getElementById("outflowQtyField").classList.toggle("hidden", !isStock);
+      const btn = document.getElementById("outflowSaveBtn");
+      btn.className = "m-btn " + (isStock ? "stock" : "expense");
       document.getElementById("outflowAmount").value = "";
+      document.getElementById("outflowQty").value = "";
       document.getElementById("outflowNote").value = "";
       document.getElementById("outflowModal").classList.add("open");
-      setTimeout(() => document.getElementById("outflowAmount").focus(), 50);
     }
 
-    function closeOutflowModal() { document.getElementById("outflowModal").classList.remove("open"); }
+    function closeOutflowModal() { closeModal("outflowModal"); }
 
-    async function saveOutflow(e) {
-      e.preventDefault();
+    async function saveOutflow() {
       const amount = parseInt(document.getElementById("outflowAmount").value, 10);
+      const qty = parseFloat(document.getElementById("outflowQty").value || "0");
       const note = document.getElementById("outflowNote").value.trim();
-      if (!amount || amount <= 0) return;
+      if (!amount || amount <= 0) { showToast("Saisissez un montant valide"); return; }
 
-      const token = await getValidAccessToken();
-      if (!token) { showScreen(false); return; }
+      const token = await getValidToken();
+      const s = getSession();
+      const headers = {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_PUBLISHABLE_KEY,
+        "Authorization": `Bearer ${token}`
+      };
 
-      const btn = document.getElementById("outflowSaveBtn");
-      btn.disabled = true;
-      btn.textContent = "Enregistrement...";
+      const txPayload = {
+        id: crypto.randomUUID ? crypto.randomUUID() : "o_" + Date.now(),
+        type: currentOutflowType,
+        amount,
+        client_id: null,
+        client_name: note || (currentOutflowType === "ACHAT_STOCK" ? "Achat Stock" : "Dépense"),
+        status: "valide",
+        created_by_name: s?.name || "Gérant",
+        created_at: new Date().toISOString(),
+        synced_at: new Date().toISOString()
+      };
+
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/transactions`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` },
-          body: JSON.stringify({
-            id: crypto.randomUUID ? crypto.randomUUID() : "out_" + Date.now(),
-            type: currentOutflowType,
-            amount,
-            client_id: null,
-            client_name: note || null,
-            status: "valide",
-            created_by_name: "Gérant",
-            created_at: new Date().toISOString(),
-            cancelled_at: null,
-            synced_at: new Date().toISOString()
-          })
+          headers,
+          body: JSON.stringify(txPayload)
         });
-        if (!res.ok) throw new Error(`Erreur Supabase (${res.status}) ${(await res.text()).slice(0, 80)}`);
+        if (!res.ok) {
+          const errTxt = await res.text();
+          alert(`Erreur Supabase (${res.status}) ${errTxt}`);
+          return;
+        }
+
+        if (currentOutflowType === "ACHAT_STOCK" && qty > 0) {
+          await patchStock({ bought_qty: Number(stockRow.bought_qty || 0) + qty });
+        }
+
         closeOutflowModal();
-        showToast(`${ACTION_LABELS[currentOutflowType]} enregistré : ${formatCFA(amount)}`);
+        showToast(`${ACTION_LABELS[currentOutflowType]} enregistré (${formatCFA(amount)} F)`);
         loadAllData();
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Enregistrer";
+      } catch (e) {
+        console.error(e);
+        showToast("Erreur réseau");
       }
     }
 
-    async function generateInviteCode(e) {
-      e.preventDefault();
-      const maxUses = Math.min(20, Math.max(1, parseInt(document.getElementById("maxUses").value, 10) || 1));
-      const token = await getValidAccessToken();
-      if (!token) { showScreen(false); return; }
+    async function patchStock(fields) {
+      const token = await getValidToken();
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/product_stock?id=eq.main`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_PUBLISHABLE_KEY,
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() })
+      });
+      if (!res.ok) throw new Error(await res.text());
+    }
 
-      const btn = document.getElementById("genCodeBtn");
-      btn.disabled = true;
+    function openStockConfigModal() {
+      document.getElementById("cfgName").value = stockRow.name || "Lait en sachets";
+      document.getElementById("cfgUnitPrice").value = stockRow.unit_price > 0 ? stockRow.unit_price : "";
+      document.getElementById("cfgInitialQty").value = stockRow.initial_qty > 0 ? stockRow.initial_qty : "";
+      document.getElementById("stockConfigModal").classList.add("open");
+    }
+
+    async function saveStockConfig() {
+      const name = document.getElementById("cfgName").value.trim() || "Lait en sachets";
+      const unit_price = parseInt(document.getElementById("cfgUnitPrice").value, 10);
+      const initial_qty = parseFloat(document.getElementById("cfgInitialQty").value || "0");
+      if (!unit_price || unit_price <= 0) { showToast("Indiquez le prix unitaire d'un sachet"); return; }
+      try {
+        await patchStock({ name, unit_price, initial_qty: Math.max(0, initial_qty) });
+        closeModal("stockConfigModal");
+        showToast("Paramètres stock enregistrés");
+        loadAllData();
+      } catch (e) {
+        alert("Erreur stock : " + e.message);
+      }
+    }
+
+    function openLossModal() {
+      document.getElementById("lossQtyInput").value = "";
+      document.getElementById("lossModal").classList.add("open");
+    }
+
+    async function saveLoss() {
+      const qty = parseFloat(document.getElementById("lossQtyInput").value || "0");
+      if (!qty || qty <= 0) { showToast("Saisissez le nombre de sachets"); return; }
+      try {
+        await patchStock({ loss_qty: Number(stockRow.loss_qty || 0) + qty });
+        closeModal("lossModal");
+        showToast(`−${qty} sachet(s) déclaré(s) en perte`);
+        loadAllData();
+      } catch (e) {
+        alert("Erreur perte : " + e.message);
+      }
+    }
+
+    function openRecountModal() {
+      const m = getStockMetrics();
+      document.getElementById("recountPreview").innerHTML =
+        `Stock théorique actuel : <strong>${m.unitPrice > 0 ? formatNum(m.theoQty) + " sachets" : "prix non défini"}</strong>.<br>Saisir la quantité réelle écrasera l'estimation initiale.`;
+      document.getElementById("recountRealQty").value = "";
+      document.getElementById("recountModal").classList.add("open");
+    }
+
+    async function saveRecount() {
+      const realQty = parseFloat(document.getElementById("recountRealQty").value);
+      if (Number.isNaN(realQty) || realQty < 0) { showToast("Saisissez un nombre valide"); return; }
+      const m = getStockMetrics();
+      const diff = realQty - m.theoQty;
+      // On ajuste initial_qty pour que le théorique devienne exactement égal au réel
+      const newInitial = Number(stockRow.initial_qty || 0) + diff;
+      try {
+        await patchStock({
+          initial_qty: newInitial,
+          counted_qty: realQty,
+          counted_at: new Date().toISOString()
+        });
+        closeModal("recountModal");
+        const sign = diff > 0 ? "+" : "";
+        showToast(`Stock recalibré au réel (écart : ${sign}${formatNum(diff)} sachets)`);
+        loadAllData();
+      } catch (e) {
+        alert("Erreur recomptage : " + e.message);
+      }
+    }
+
+    async function createInviteCode() {
       const code = "SYM-" + Math.floor(1000 + Math.random() * 9000);
-      const session = getSession();
+      const token = await getValidToken();
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/invite_codes`, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}`, "Prefer": "return=representation" },
-          body: JSON.stringify({ code, max_uses: maxUses, created_by: session?.user_id || null })
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({ code, active: true, max_uses: 5, uses_count: 0 })
         });
-        if (!res.ok) throw new Error(`Erreur (${res.status}) ${(await res.text()).slice(0, 80)}`);
-        document.getElementById("newCodeValue").textContent = code;
-        document.getElementById("newCodeMeta").textContent = `Valable pour ${maxUses} employé(s) pendant 24 h.`;
-        document.getElementById("newCodeBanner").classList.add("show");
-        showToast(`Code ${code} créé`);
+        if (!res.ok) { alert("Erreur création code : " + await res.text()); return; }
+        showToast(`Code créé : ${code}`);
         loadAllData();
-      } catch (err) {
-        alert(err.message);
-      } finally {
-        btn.disabled = false;
+      } catch (e) {
+        showToast("Erreur réseau");
       }
     }
 
-    function loadCache() {
+    async function toggleInviteCode(code, active) {
+      const token = await getValidToken();
       try {
-        const raw = localStorage.getItem(CACHE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        state.transactions = parsed.transactions || [];
-        state.invites = parsed.invites || [];
-        state.lastSync = parsed.lastSync || null;
-      } catch {}
-    }
-
-    async function loadAllData() {
-      const btn = document.getElementById("refreshBtn");
-      const bar = document.getElementById("statusBar");
-      const txt = document.getElementById("statusText");
-      const token = await getValidAccessToken();
-      if (!token) { showScreen(false); return; }
-
-      btn.disabled = true;
-      btn.textContent = "Chargement...";
-      bar.classList.remove("error");
-
-      const headers = { "apikey": SUPABASE_PUBLISHABLE_KEY, "Authorization": `Bearer ${token}` };
-      try {
-        const [txRes, invRes] = await Promise.all([
-          fetch(`${SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc&limit=1000`, { headers }),
-          fetch(`${SUPABASE_URL}/rest/v1/invite_codes?select=*&order=created_at.desc&limit=50`, { headers })
-        ]);
-        if (txRes.status === 401) { clearSession(); showScreen(false); showAuthError("Session expirée. Veuillez vous reconnecter."); return; }
-        if (!txRes.ok) throw new Error(`Erreur transactions (${txRes.status})`);
-
-        state.transactions = await txRes.json();
-        state.invites = invRes.ok ? await invRes.json() : [];
-        state.lastSync = new Date().toISOString();
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ transactions: state.transactions, invites: state.invites, lastSync: state.lastSync }));
-        txt.textContent = `À jour • ${formatDateTime(state.lastSync)}`;
-      } catch (err) {
-        bar.classList.add("error");
-        txt.textContent = state.lastSync ? `Hors-ligne — cache du ${formatDateTime(state.lastSync)}` : `Erreur de chargement (${err.message})`;
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Actualiser";
-        render();
+        await fetch(`${SUPABASE_URL}/rest/v1/invite_codes?code=eq.${encodeURIComponent(code)}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_PUBLISHABLE_KEY,
+            "Authorization": `Bearer ${token}`
+          },
+          body: JSON.stringify({ active })
+        });
+        loadAllData();
+      } catch (e) {
+        showToast("Erreur réseau");
       }
     }
 
-    // Garde-fou strict : un employé ne peut jamais ouvrir owner.html
-    const currentSession = getSession();
-    if (currentSession && currentSession.role === "EMPLOYE") {
-      window.location.replace("./index.html");
-    } else if (currentSession && currentSession.access_token) {
-      showScreen(true);
-      loadCache();
-      render();
-      loadAllData();
-    } else {
-      showScreen(false);
-    }
+    if (guardAuth()) loadAllData();
   </script>
 </body>
 </html>
