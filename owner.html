@@ -244,7 +244,7 @@
       padding: 10px;
     }
     .stock-mini-label { font-size: 11px; color: var(--muted); font-weight: 600; }
-    .stock-mini-val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .stock-mini-val { font-size: 17px; font-weight: 800; margin-top: 2px; }
     .stock-mini-val.warn { color: var(--danger); }
     .stock-mini-val.ok { color: var(--cash); }
 
@@ -662,7 +662,7 @@
     }
 
     function formatCFA(n) { return Number(n || 0).toLocaleString("fr-FR"); }
-    function formatNum(n) { return Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 1 }); }
+    function formatNum(n) { return Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 0 }); }
     function showToast(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -723,20 +723,34 @@
       renderAll();
     }
 
+    // Calcul Stock : Cas A (Unités entières + Remise / arrondi implicite)
     function getStockMetrics() {
       const unitPrice = Number(stockRow.unit_price || 0);
       const initialQty = Number(stockRow.initial_qty || 0);
       const boughtQty = Number(stockRow.bought_qty || 0);
       const lossQty = Number(stockRow.loss_qty || 0);
 
-      const salesTotalCFA = transactions
-        .filter(t => t.status === "valide" && (t.type === "VENTE_ESPECES" || t.type === "VENTE_CREDIT"))
-        .reduce((s, t) => s + Number(t.amount || 0), 0);
+      const salesTxs = transactions.filter(
+        t => t.status === "valide" && (t.type === "VENTE_ESPECES" || t.type === "VENTE_CREDIT")
+      );
 
-      const soldQty = unitPrice > 0 ? salesTotalCFA / unitPrice : 0;
+      let soldQty = 0;
+      let totalDiscountCFA = 0;
+      let salesTotalCFA = 0;
+
+      salesTxs.forEach(t => {
+        const amt = Number(t.amount || 0);
+        salesTotalCFA += amt;
+        if (unitPrice > 0 && amt > 0) {
+          const qty = Math.ceil(amt / unitPrice); // Cas A : toujours entier
+          soldQty += qty;
+          totalDiscountCFA += (qty * unitPrice) - amt; // Remise / arrondi
+        }
+      });
+
       const theoQty = initialQty + boughtQty - soldQty - lossQty;
 
-      return { unitPrice, initialQty, boughtQty, lossQty, soldQty, theoQty, salesTotalCFA };
+      return { unitPrice, initialQty, boughtQty, lossQty, soldQty, totalDiscountCFA, theoQty, salesTotalCFA };
     }
 
     function renderAll() {
@@ -811,7 +825,9 @@
       theoEl.textContent = m.unitPrice > 0 ? `${formatNum(m.theoQty)} sachets` : "Définir prix";
       theoEl.classList.remove("warn", "ok");
       if (m.unitPrice > 0) theoEl.classList.add(m.theoQty < 0 ? "warn" : "ok");
-      document.getElementById("stockSoldVal").textContent = m.unitPrice > 0 ? formatNum(m.soldQty) : "—";
+      document.getElementById("stockSoldVal").textContent = m.unitPrice > 0
+        ? `${formatNum(m.soldQty)} (${formatCFA(m.totalDiscountCFA)} F rem.)`
+        : "—";
       document.getElementById("stockInVal").textContent = `${formatNum(m.initialQty)} + ${formatNum(m.boughtQty)}`;
       document.getElementById("stockLossVal").textContent = formatNum(m.lossQty);
       document.getElementById("stockRecountInfo").textContent = stockRow.counted_at
