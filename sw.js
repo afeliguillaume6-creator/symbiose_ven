@@ -1,4 +1,4 @@
-const CACHE_NAME = "symbiose-ven-v13";
+const CACHE_NAME = "symbiose-ven-v14";
 const ASSETS = [
   "./",
   "./index.html",
