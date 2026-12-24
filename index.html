@@ -317,6 +317,13 @@
       cursor: pointer;
     }
     .confirm-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .confirm-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .confirm-btn.credit-split { background: var(--credit); }
+    .confirm-btn.discount-split { background: var(--dette); }
 
     /* Recent list */
     .recent-card {
@@ -476,7 +483,7 @@
         <button class="mode-btn cancel" onclick="openCancelModal()">Annuler</button>
       </div>
 
-      <!-- Sélection client pour Règlement Dette (affiché directement sous les boutons) -->
+      <!-- Sélection client pour Règlement Dette -->
       <section id="debtorsPanel" class="debtors-panel hidden">
         <div class="debtors-title">2. Sélectionnez le client qui rembourse (dettes &gt; 0 F) :</div>
         <div id="debtorsRow" class="debtors-row"></div>
@@ -511,7 +518,13 @@
         <button class="k-btn eq" onclick="evalExpr()">=</button>
       </div>
 
-      <button id="confirmBtn" class="confirm-btn" onclick="confirmTransaction()">Confirmer</button>
+      <div id="confirmSingleWrap">
+        <button id="confirmBtn" class="confirm-btn" onclick="confirmTransaction()">Confirmer</button>
+      </div>
+      <div id="confirmSplitWrap" class="confirm-split hidden">
+        <button id="btnSplitCredit" class="confirm-btn credit-split" onclick="handleSplitChoice('CREDIT')">Crédit</button>
+        <button id="btnSplitDiscount" class="confirm-btn discount-split" onclick="handleSplitChoice('REMISE')">Remise</button>
+      </div>
 
       <section class="recent-card">
         <div class="recent-head">
@@ -523,10 +536,10 @@
     </main>
   </div>
 
-  <!-- Modale Nouvelle vente à crédit -->
+  <!-- Modale Nouvelle vente à crédit / justification règlement -->
   <div id="creditModal" class="modal-overlay" onclick="if(event.target.id==='creditModal') closeModal('creditModal')">
     <div class="modal">
-      <h3 style="color: var(--credit);">Nouvelle vente à crédit</h3>
+      <h3 style="color: var(--credit);" id="creditModalTitle">Nouvelle vente à crédit</h3>
       <div class="field">
         <label for="creditNameInput">Nom du client (optionnel si numéro saisi)</label>
         <input id="creditNameInput" type="text" placeholder="Ex : Sylla" />
@@ -540,7 +553,7 @@
         <input id="creditAmountInput" type="number" inputmode="numeric" min="1" placeholder="Ex : 8859" />
       </div>
       <div class="modal-actions">
-        <button class="m-btn cancel" onclick="closeModal('creditModal')">Annuler</button>
+        <button class="m-btn cancel" onclick="cancelCreditModal()">Annuler</button>
         <button class="m-btn credit" onclick="submitCreditModal()">Enregistrer</button>
       </div>
     </div>
@@ -578,8 +591,12 @@
     let currentMode = "VENTE_ESPECES";
     let expr = "";
     let transactions = [];
-    let selectedDebtor = null; // { name, debt }
+    let selectedDebtor = null;
     let selectedCancelId = null;
+
+    // Brouillon mémoire pour les opérations composées (rien envoyé avant validation finale)
+    let pendingSplit = null;
+    let pendingCreditMode = null; // null | "SPLIT_CREDIT" | "SPLIT_REMISE_NEED_DEBTOR" | "SPLIT_AUTO_DEBTOR"
 
     function getSession() {
       try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch { return null; }
@@ -607,6 +624,11 @@
       window._t = setTimeout(() => t.classList.remove("show"), 2800);
     }
     function closeModal(id) { document.getElementById(id).classList.remove("open"); }
+    function cancelCreditModal() {
+      pendingSplit = null;
+      pendingCreditMode = null;
+      closeModal("creditModal");
+    }
 
     // --- AUTH ---
     function setAuthRole(r) {
@@ -773,6 +795,8 @@
       localStorage.removeItem(SESSION_KEY);
       transactions = [];
       selectedDebtor = null;
+      pendingSplit = null;
+      pendingCreditMode = null;
       document.getElementById("appScreen").classList.add("hidden");
       document.getElementById("authScreen").classList.remove("hidden");
     }
@@ -827,6 +851,8 @@
     function setMode(m) {
       currentMode = m;
       selectedDebtor = null;
+      pendingSplit = null;
+      pendingCreditMode = null;
       document.querySelectorAll(".mode-btn[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === m));
       document.getElementById("dispModeLabel").textContent = MODE_LABELS[m] || m;
       document.getElementById("dispClientLabel").textContent = "";
@@ -834,63 +860,143 @@
       updateDisplay();
     }
 
-    function computeRawAmount() {
-      if (!expr) return 0;
+    function evalPositivePart(part) {
+      if (!part) return 0;
+      const clean = part.replace(/[^0-9+*]/g, "");
+      if (!clean || /[+*]$/.test(clean)) return 0;
       try {
-        const clean = expr.replace(/[^0-9+\-*]/g, "");
-        if (!clean || /[+\-*]$/.test(clean)) return 0;
         const val = Function(`"use strict"; return (${clean});`)();
-        return Number.isFinite(val) ? Math.round(val) : 0;
-      } catch { return 0; }
+        return Number.isFinite(val) && val > 0 ? Math.round(val) : 0;
+      } catch {
+        return 0;
+      }
     }
 
-    function computeAmount() {
-      return Math.abs(computeRawAmount());
+    function parseCheckoutExpr(raw) {
+      if (!raw) return { valid: false, countMinus: 0, saleAmount: 0, settlementAmount: 0, given: null, rest: 0, change: 0 };
+      const parts = raw.split("-");
+      const minusCount = parts.length - 1;
+
+      if (minusCount > 2) {
+        return { valid: false, countMinus: minusCount, saleAmount: 0, settlementAmount: 0, given: null, rest: 0, change: 0 };
+      }
+      if (minusCount === 0) {
+        const saleAmount = evalPositivePart(parts[0]);
+        return { valid: saleAmount > 0, countMinus: 0, saleAmount, settlementAmount: 0, given: null, rest: 0, change: 0 };
+      }
+      if (minusCount === 1) {
+        const saleAmount = evalPositivePart(parts[0]);
+        const given = evalPositivePart(parts[1]);
+        if (saleAmount <= 0 || given <= 0) {
+          return { valid: false, countMinus: 1, saleAmount, settlementAmount: 0, given, rest: 0, change: 0 };
+        }
+        return {
+          valid: true,
+          countMinus: 1,
+          saleAmount,
+          settlementAmount: 0,
+          given,
+          rest: Math.max(0, saleAmount - given),
+          change: Math.max(0, given - saleAmount)
+        };
+      }
+      // 2 signes "-" : Achat - Règlement - Donné
+      const saleAmount = evalPositivePart(parts[0]);
+      const settlementAmount = evalPositivePart(parts[1]);
+      const given = evalPositivePart(parts[2]);
+      if (saleAmount <= 0 || settlementAmount <= 0 || given <= 0) {
+        return { valid: false, countMinus: 2, saleAmount, settlementAmount, given, rest: 0, change: 0 };
+      }
+      return {
+        valid: true,
+        countMinus: 2,
+        saleAmount,
+        settlementAmount,
+        given,
+        rest: Math.max(0, saleAmount - given),
+        change: Math.max(0, given - saleAmount)
+      };
     }
 
     function updateDisplay() {
-      const raw = computeRawAmount();
-      const absAmt = Math.abs(raw);
+      const parsed = parseCheckoutExpr(expr);
       const disp = document.getElementById("dispAmount");
       const tag = document.getElementById("dispTag");
+      const singleWrap = document.getElementById("confirmSingleWrap");
+      const splitWrap = document.getElementById("confirmSplitWrap");
       const btn = document.getElementById("confirmBtn");
+      const btnCredit = document.getElementById("btnSplitCredit");
+      const btnDiscount = document.getElementById("btnSplitDiscount");
 
       disp.textContent = expr
-        ? (/[+\-*]/.test(expr) ? expr.replace(/\*/g, "×") : `${formatCFA(raw)} F`)
+        ? (/[+\-*]/.test(expr) ? expr.replace(/\*/g, "×") : `${formatCFA(parsed.saleAmount)} F`)
         : "0 F";
 
-      // Règle stricte : impossible de régler au-dessus du crédit accordé
-      const exceedsDebt = currentMode === "REGLEMENT_DETTE" && selectedDebtor && absAmt > selectedDebtor.debt;
+      if (currentMode === "REGLEMENT_DETTE") {
+        singleWrap.classList.remove("hidden");
+        splitWrap.classList.add("hidden");
+        const exceedsDebt = selectedDebtor && parsed.saleAmount > selectedDebtor.debt;
+        if (exceedsDebt) {
+          disp.style.color = "var(--danger)";
+          tag.textContent = `Dépasse la dette (${formatCFA(selectedDebtor.debt)} F)`;
+          tag.style.background = "#fee2e2";
+          tag.style.color = "#b91c1c";
+          btn.textContent = `Max : ${formatCFA(selectedDebtor.debt)} F`;
+          btn.disabled = true;
+        } else {
+          disp.style.color = "var(--text)";
+          tag.textContent = "À régler";
+          tag.style.background = "#e0f2fe";
+          tag.style.color = "#0369a1";
+          btn.textContent = parsed.saleAmount > 0 ? `Confirmer • ${formatCFA(parsed.saleAmount)} F` : "Confirmer";
+          btn.disabled = !selectedDebtor || parsed.saleAmount <= 0;
+        }
+        return;
+      }
 
-      if (exceedsDebt) {
-        disp.style.color = "var(--danger)";
-        tag.textContent = `Dépasse la dette (${formatCFA(selectedDebtor.debt)} F)`;
-        tag.style.background = "#fee2e2";
-        tag.style.color = "#b91c1c";
-        btn.textContent = `Max : ${formatCFA(selectedDebtor.debt)} F`;
+      if (!parsed.valid) {
+        singleWrap.classList.remove("hidden");
+        splitWrap.classList.add("hidden");
+        disp.style.color = expr ? "var(--danger)" : "var(--text)";
+        tag.textContent = expr ? "Expression invalide" : "À payer";
+        tag.style.background = expr ? "#fee2e2" : "#e0f2fe";
+        tag.style.color = expr ? "#b91c1c" : "#0369a1";
+        btn.textContent = "Confirmer";
         btn.disabled = true;
-      } else if (raw < 0) {
-        disp.style.color = "var(--dette)";
-        tag.textContent = `Écart : ${formatCFA(raw)} F (= pour convertir)`;
-        tag.style.background = "#eef2ff";
-        tag.style.color = "#4338ca";
-        btn.textContent = currentMode === "REGLEMENT_DETTE" && !selectedDebtor
-          ? "Confirmer (choisir client)"
-          : `Confirmer • ${formatCFA(absAmt)} F`;
-        btn.disabled = currentMode === "REGLEMENT_DETTE" ? !selectedDebtor : false;
-      } else {
+        return;
+      }
+
+      if (parsed.countMinus >= 1 && parsed.given < parsed.saleAmount && currentMode === "VENTE_ESPECES") {
         disp.style.color = "var(--text)";
+        tag.textContent = parsed.countMinus === 2
+          ? `Règl. ${formatCFA(parsed.settlementAmount)} F • Reste ${formatCFA(parsed.rest)} F`
+          : `Encaissé : ${formatCFA(parsed.given)} F • Reste : ${formatCFA(parsed.rest)} F`;
+        tag.style.background = "#ffedd5";
+        tag.style.color = "#c2410c";
+
+        singleWrap.classList.add("hidden");
+        splitWrap.classList.remove("hidden");
+        btnCredit.textContent = `Crédit • ${formatCFA(parsed.rest)} F`;
+        btnDiscount.textContent = `Remise • ${formatCFA(parsed.rest)} F`;
+        return;
+      }
+
+      singleWrap.classList.remove("hidden");
+      splitWrap.classList.add("hidden");
+      disp.style.color = "var(--text)";
+
+      if (parsed.countMinus >= 1 && parsed.given >= parsed.saleAmount) {
+        tag.textContent = `À rendre : ${formatCFA(parsed.change)} F`;
+        tag.style.background = "#d1fae5";
+        tag.style.color = "#065f46";
+      } else {
         tag.textContent = "À payer";
         tag.style.background = "#e0f2fe";
         tag.style.color = "#0369a1";
-        if (currentMode === "REGLEMENT_DETTE") {
-          btn.textContent = absAmt > 0 ? `Confirmer • ${formatCFA(absAmt)} F` : "Confirmer";
-          btn.disabled = !selectedDebtor || absAmt <= 0;
-        } else {
-          btn.textContent = absAmt > 0 ? `Confirmer • ${formatCFA(absAmt)} F` : "Confirmer";
-          btn.disabled = absAmt <= 0;
-        }
       }
+
+      btn.textContent = `Confirmer • ${formatCFA(parsed.saleAmount)} F`;
+      btn.disabled = false;
     }
 
     function press(ch) {
@@ -899,39 +1005,87 @@
       updateDisplay();
     }
     function setQuick(v) { expr = String(v); updateDisplay(); }
-    function clearExpr() { expr = ""; updateDisplay(); }
+    function clearExpr() { expr = ""; pendingSplit = null; pendingCreditMode = null; updateDisplay(); }
     function backspace() { expr = expr.slice(0, -1); updateDisplay(); }
     function evalExpr() {
-      const raw = computeRawAmount();
-      if (raw === 0 && !expr) return;
-      expr = String(Math.abs(raw));
+      const parsed = parseCheckoutExpr(expr);
+      if (!parsed.valid) return;
+      if (parsed.countMinus === 0) {
+        expr = String(parsed.saleAmount);
+      }
       updateDisplay();
     }
 
+    function openCreditModalForAmount(amt, titleText = "Nouvelle vente à crédit") {
+      document.getElementById("creditModalTitle").textContent = titleText;
+      document.getElementById("creditNameInput").value = "";
+      document.getElementById("creditPhoneInput").value = "";
+      document.getElementById("creditAmountInput").value = amt > 0 ? amt : "";
+      document.getElementById("creditModal").classList.add("open");
+    }
+
+    function handleSplitChoice(choice) {
+      const parsed = parseCheckoutExpr(expr);
+      if (!parsed.valid || parsed.given >= parsed.saleAmount) return;
+
+      pendingSplit = {
+        saleAmount: parsed.saleAmount,
+        given: parsed.given,
+        rest: parsed.rest,
+        settlementAmount: parsed.countMinus === 2 ? parsed.settlementAmount : 0
+      };
+
+      if (choice === "REMISE") {
+        if (pendingSplit.settlementAmount > 0) {
+          pendingCreditMode = "SPLIT_REMISE_NEED_DEBTOR";
+          openCreditModalForAmount(pendingSplit.settlementAmount, "Client du règlement de dette");
+          return;
+        }
+        recordTransaction(pendingSplit.given, null, "VENTE_ESPECES", pendingSplit.rest, false);
+        pendingSplit = null;
+        return;
+      }
+
+      if (choice === "CREDIT") {
+        pendingCreditMode = "SPLIT_CREDIT";
+        openCreditModalForAmount(pendingSplit.rest, "Client pour le crédit restant");
+      }
+    }
+
     function confirmTransaction() {
-      const amt = computeAmount();
+      const parsed = parseCheckoutExpr(expr);
       if (currentMode === "VENTE_CREDIT") {
-        document.getElementById("creditNameInput").value = "";
-        document.getElementById("creditPhoneInput").value = "";
-        document.getElementById("creditAmountInput").value = amt > 0 ? amt : "";
-        document.getElementById("creditModal").classList.add("open");
+        openCreditModalForAmount(parsed.saleAmount, "Nouvelle vente à crédit");
         return;
       }
       if (currentMode === "REGLEMENT_DETTE") {
         if (!selectedDebtor) { showToast("Sélectionnez le client qui rembourse"); return; }
-        if (amt <= 0) { showToast("Saisissez le montant réglé"); return; }
-        if (amt > selectedDebtor.debt) {
+        if (parsed.saleAmount <= 0) { showToast("Saisissez le montant réglé"); return; }
+        if (parsed.saleAmount > selectedDebtor.debt) {
           showToast(`Impossible : maximum ${formatCFA(selectedDebtor.debt)} F`);
           return;
         }
-        recordTransaction(amt, selectedDebtor.name);
+        recordTransaction(parsed.saleAmount, selectedDebtor.name, "REGLEMENT_DETTE", 0, false);
         selectedDebtor = null;
         document.getElementById("dispClientLabel").textContent = "";
         renderDebtorsPanel();
         return;
       }
-      if (amt <= 0) return;
-      recordTransaction(amt, null);
+      if (!parsed.valid) return;
+
+      if (parsed.countMinus === 2 && parsed.given >= parsed.saleAmount) {
+        pendingSplit = {
+          saleAmount: parsed.saleAmount,
+          given: parsed.given,
+          rest: 0,
+          settlementAmount: parsed.settlementAmount
+        };
+        pendingCreditMode = "SPLIT_AUTO_DEBTOR";
+        openCreditModalForAmount(parsed.settlementAmount, "Client du règlement de dette");
+        return;
+      }
+
+      recordTransaction(parsed.saleAmount, null, currentMode, 0, false);
     }
 
     function submitCreditModal() {
@@ -949,30 +1103,73 @@
       }
       const clientLabel = name && phone ? `${name} (${phone})` : (name || phone);
       closeModal("creditModal");
-      recordTransaction(amt, clientLabel);
+
+      if (pendingCreditMode === "SPLIT_CREDIT" && pendingSplit) {
+        if (pendingSplit.settlementAmount > 0) {
+          recordTransaction(pendingSplit.settlementAmount, clientLabel, "REGLEMENT_DETTE", 0, true);
+        }
+        if (pendingSplit.given > 0) {
+          recordTransaction(pendingSplit.given, null, "VENTE_ESPECES", 0, true);
+        }
+        recordTransaction(pendingSplit.rest, clientLabel, "VENTE_CREDIT", 0, false);
+        pendingSplit = null;
+        pendingCreditMode = null;
+        return;
+      }
+
+      if (pendingCreditMode === "SPLIT_REMISE_NEED_DEBTOR" && pendingSplit) {
+        recordTransaction(pendingSplit.settlementAmount, clientLabel, "REGLEMENT_DETTE", 0, true);
+        recordTransaction(pendingSplit.given, null, "VENTE_ESPECES", pendingSplit.rest, false);
+        pendingSplit = null;
+        pendingCreditMode = null;
+        return;
+      }
+
+      if (pendingCreditMode === "SPLIT_AUTO_DEBTOR" && pendingSplit) {
+        recordTransaction(pendingSplit.settlementAmount, clientLabel, "REGLEMENT_DETTE", 0, true);
+        recordTransaction(pendingSplit.saleAmount, null, "VENTE_ESPECES", 0, false);
+        pendingSplit = null;
+        pendingCreditMode = null;
+        return;
+      }
+
+      recordTransaction(amt, clientLabel, "VENTE_CREDIT", 0, false);
     }
 
-    function recordTransaction(amount, clientName) {
+    function recordTransaction(amount, clientName, typeOverride = null, discount = 0, skipClear = false) {
       const s = getSession();
+      const txType = typeOverride || currentMode;
       const tx = {
-        id: crypto.randomUUID ? crypto.randomUUID() : "t_" + Date.now(),
-        type: currentMode,
+        id: crypto.randomUUID ? crypto.randomUUID() : "t_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+        type: txType,
         amount,
+        discount: discount || 0,
         client_name: clientName || null,
         status: "valide",
         created_by_user_id: s?.user_id || null,
-        created_by_name: s?.name || s?.email?.split("@")[0] || "Employé",
+        created_by_name: s?.role === "OWNER" ? "Gérant" : (s?.name || s?.email?.split("@")[0] || "Employé"),
         created_at: new Date().toISOString(),
         _synced: false
       };
 
       transactions.unshift(tx);
       saveLocalTx();
-      clearExpr();
+      if (!skipClear) clearExpr();
       renderRecent();
       renderDebtorsPanel();
       showToast(`${MODE_LABELS[tx.type]?.split("—")[0].trim()} : ${formatCFA(amount)} F`);
       syncPending();
+    }
+
+    function formatTxTime(isoDate) {
+      const d = new Date(isoDate);
+      const now = new Date();
+      const hm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      const isToday =
+        d.getDate() === now.getDate() &&
+        d.getMonth() === now.getMonth() &&
+        d.getFullYear() === now.getFullYear();
+      return isToday ? hm : `Hier • ${hm}`;
     }
 
     function openCancelModal() {
@@ -982,12 +1179,12 @@
       document.getElementById("cancelList").innerHTML = valids.length === 0
         ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie valide à annuler.</div>`
         : valids.map(t => {
-            const hm = new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            const timeLabel = formatTxTime(t.created_at);
             return `
               <div class="tx-row" id="cancelRow_${t.id}" style="cursor:pointer; padding:10px 8px; border-radius:8px;" onclick="selectCancelRow('${t.id}')">
                 <div>
                   <strong>${MODE_LABELS[t.type]?.split("—")[0].trim() || t.type}</strong>
-                  <div class="tx-sub">${hm}${t.client_name ? " • " + t.client_name : ""}</div>
+                  <div class="tx-sub">${timeLabel}${t.client_name ? " • " + t.client_name : ""}</div>
                 </div>
                 <strong style="color:var(--text);">${formatCFA(t.amount)} F</strong>
               </div>
@@ -1033,16 +1230,21 @@
     }
 
     function renderRecent() {
+      const s = getSession();
       document.getElementById("recentCount").textContent = `${transactions.length} au total`;
       document.getElementById("recentList").innerHTML = transactions.length === 0
         ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie enregistrée.</div>`
         : transactions.slice(0, 15).map(t => {
-            const hm = new Date(t.created_at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+            const timeLabel = formatTxTime(t.created_at);
+            const author = (s && t.created_by_user_id === s.user_id && s.role === "OWNER")
+              ? "Gérant"
+              : (t.created_by_name || "Employé");
+            const discText = t.discount > 0 ? ` • Remise ${formatCFA(t.discount)} F` : "";
             return `
               <div class="tx-row">
                 <div>
                   <strong>${MODE_LABELS[t.type]?.split("—")[0].trim() || t.type} — ${formatCFA(t.amount)} F</strong>
-                  <div class="tx-sub">${hm}${t.client_name ? " • " + t.client_name : ""} • par ${t.created_by_name || "Employé"} • ${t._synced ? "Sync OK" : "En attente"}</div>
+                  <div class="tx-sub">${timeLabel}${t.client_name ? " • " + t.client_name : ""}${discText} • par ${author} • ${t._synced ? "Sync OK" : "En attente"}</div>
                 </div>
                 <span class="tx-status ${t.status === "annule" ? "annule" : ""}">${t.status === "annule" ? "Annulée" : "Valide"}</span>
               </div>
@@ -1070,6 +1272,7 @@
             id: tx.id,
             type: tx.type,
             amount: tx.amount,
+            discount: tx.discount || 0,
             client_name: tx.client_name,
             status: tx.status,
             created_by_user_id: tx.created_by_user_id,
@@ -1118,7 +1321,7 @@
       if (!s || !s.access_token) return;
       document.getElementById("authScreen").classList.add("hidden");
       document.getElementById("appScreen").classList.remove("hidden");
-      document.getElementById("headerUser").textContent = s.name || s.email || "Utilisateur";
+      document.getElementById("headerUser").textContent = s.role === "OWNER" ? "Gérant" : (s.name || s.email || "Utilisateur");
       document.getElementById("proLink").classList.toggle("hidden", s.role !== "OWNER");
       loadLocalTx();
       updateDisplay();
