@@ -536,8 +536,8 @@
     </main>
   </div>
 
-  <!-- Modale Nouvelle vente à crédit / justification règlement -->
-  <div id="creditModal" class="modal-overlay" onclick="if(event.target.id==='creditModal') closeModal('creditModal')">
+  <!-- Modale Nouvelle vente à crédit -->
+  <div id="creditModal" class="modal-overlay" onclick="if(event.target.id==='creditModal') cancelCreditModal()">
     <div class="modal">
       <h3 style="color: var(--credit);" id="creditModalTitle">Nouvelle vente à crédit</h3>
       <div class="field">
@@ -555,6 +555,18 @@
       <div class="modal-actions">
         <button class="m-btn cancel" onclick="cancelCreditModal()">Annuler</button>
         <button class="m-btn credit" onclick="submitCreditModal()">Enregistrer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Sélection du client débiteur (règlement) -->
+  <div id="debtorPickModal" class="modal-overlay" onclick="if(event.target.id==='debtorPickModal') cancelDebtorPickModal()">
+    <div class="modal">
+      <h3 style="color: var(--dette);" id="debtorPickTitle">Qui règle sa dette ?</h3>
+      <div id="debtorPickSub" class="tx-sub"></div>
+      <div id="debtorPickList" class="modal-scroll"></div>
+      <div class="modal-actions" style="grid-template-columns: 1fr;">
+        <button class="m-btn cancel" onclick="cancelDebtorPickModal()">Annuler</button>
       </div>
     </div>
   </div>
@@ -628,6 +640,63 @@
       pendingSplit = null;
       pendingCreditMode = null;
       closeModal("creditModal");
+    }
+    function cancelDebtorPickModal() {
+      pendingSplit = null;
+      pendingCreditMode = null;
+      closeModal("debtorPickModal");
+    }
+
+    function openDebtorPickModal(settlementAmount) {
+      const debtors = getDebtorsList();
+      document.getElementById("debtorPickTitle").textContent = `Règlement de ${formatCFA(settlementAmount)} F`;
+      document.getElementById("debtorPickSub").textContent = "Sélectionnez le client concerné :";
+
+      const list = document.getElementById("debtorPickList");
+      if (debtors.length === 0) {
+        list.innerHTML = `<div class="tx-sub" style="text-align:center; padding:14px;">Aucune créance client enregistrée.</div>`;
+      } else {
+        list.innerHTML = debtors.map(d => {
+          const valid = settlementAmount <= d.debt;
+          const safeName = d.name.replace(/'/g, "\\'");
+          return `
+            <div class="tx-row"
+              style="padding:10px 8px; border-radius:8px; cursor:${valid ? "pointer" : "not-allowed"}; opacity:${valid ? "1" : "0.45"};"
+              onclick="${valid ? `selectDebtorForSplit('${safeName}', ${settlementAmount})` : `showToast('Invalide : dette max ${formatCFA(d.debt)} F')`}">
+              <div>
+                <strong>${d.name}</strong>
+                <div class="tx-sub" style="color:${valid ? "var(--dette)" : "var(--danger)"};">
+                  ${valid ? `Dette actuelle : ${formatCFA(d.debt)} F → Reste : ${formatCFA(d.debt - settlementAmount)} F` : `Invalide (Max : ${formatCFA(d.debt)} F)`}
+                </div>
+              </div>
+              <strong style="color:${valid ? "var(--cash)" : "var(--danger)"};">
+                ${valid ? "Choisir" : "Trop élevé"}
+              </strong>
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("debtorPickModal").classList.add("open");
+    }
+
+    function selectDebtorForSplit(clientName, settlementAmount) {
+      closeModal("debtorPickModal");
+
+      if (pendingCreditMode === "SPLIT_REMISE_NEED_DEBTOR" && pendingSplit) {
+        recordTransaction(settlementAmount, clientName, "REGLEMENT_DETTE", 0, true);
+        recordTransaction(pendingSplit.given, null, "VENTE_ESPECES", pendingSplit.rest, false);
+        pendingSplit = null;
+        pendingCreditMode = null;
+        return;
+      }
+
+      if (pendingCreditMode === "SPLIT_AUTO_DEBTOR" && pendingSplit) {
+        recordTransaction(settlementAmount, clientName, "REGLEMENT_DETTE", 0, true);
+        recordTransaction(pendingSplit.saleAmount, null, "VENTE_ESPECES", 0, false);
+        pendingSplit = null;
+        pendingCreditMode = null;
+      }
     }
 
     // --- AUTH ---
@@ -1038,7 +1107,7 @@
       if (choice === "REMISE") {
         if (pendingSplit.settlementAmount > 0) {
           pendingCreditMode = "SPLIT_REMISE_NEED_DEBTOR";
-          openCreditModalForAmount(pendingSplit.settlementAmount, "Client du règlement de dette");
+          openDebtorPickModal(pendingSplit.settlementAmount);
           return;
         }
         recordTransaction(pendingSplit.given, null, "VENTE_ESPECES", pendingSplit.rest, false);
@@ -1081,7 +1150,7 @@
           settlementAmount: parsed.settlementAmount
         };
         pendingCreditMode = "SPLIT_AUTO_DEBTOR";
-        openCreditModalForAmount(parsed.settlementAmount, "Client du règlement de dette");
+        openDebtorPickModal(pendingSplit.settlementAmount);
         return;
       }
 
