@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Symbiose VEN — Caisse</title>
   <meta name="theme-color" content="#0f172a" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root {
       --bg: #f1f5f9;
@@ -528,8 +530,8 @@
 
       <section class="recent-card">
         <div class="recent-head">
-          <span>Dernières saisies (trace comptable)</span>
-          <span id="recentCount">0 au total</span>
+          <span>Dernières saisies (24h)</span>
+          <span id="recentCount">0 sur 24h</span>
         </div>
         <div id="recentList"></div>
       </section>
@@ -1230,6 +1232,10 @@
       syncPending();
     }
 
+    function isWithin24Hours(isoDate) {
+      return (Date.now() - new Date(isoDate).getTime()) <= 24 * 60 * 60 * 1000;
+    }
+
     function formatTxTime(isoDate) {
       const d = new Date(isoDate);
       const now = new Date();
@@ -1238,15 +1244,28 @@
         d.getDate() === now.getDate() &&
         d.getMonth() === now.getMonth() &&
         d.getFullYear() === now.getFullYear();
-      return isToday ? hm : `Hier • ${hm}`;
+
+      const yesterday = new Date(now);
+      yesterday.setDate(now.getDate() - 1);
+      const isYesterday =
+        d.getDate() === yesterday.getDate() &&
+        d.getMonth() === yesterday.getMonth() &&
+        d.getFullYear() === yesterday.getFullYear();
+
+      if (isToday) return hm;
+      if (isYesterday) return `Hier • ${hm}`;
+      const dm = d.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
+      return `${dm} • ${hm}`;
     }
 
     function openCancelModal() {
       selectedCancelId = null;
       document.getElementById("cancelConfirmBtn").disabled = true;
-      const valids = transactions.filter(t => t.status === "valide").slice(0, 20);
+      const valids = transactions
+        .filter(t => t.status === "valide" && isWithin24Hours(t.created_at))
+        .slice(0, 20);
       document.getElementById("cancelList").innerHTML = valids.length === 0
-        ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie valide à annuler.</div>`
+        ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie valide des dernières 24h à annuler.</div>`
         : valids.map(t => {
             const timeLabel = formatTxTime(t.created_at);
             return `
@@ -1300,10 +1319,11 @@
 
     function renderRecent() {
       const s = getSession();
-      document.getElementById("recentCount").textContent = `${transactions.length} au total`;
-      document.getElementById("recentList").innerHTML = transactions.length === 0
-        ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie enregistrée.</div>`
-        : transactions.slice(0, 15).map(t => {
+      const recent24h = transactions.filter(t => isWithin24Hours(t.created_at));
+      document.getElementById("recentCount").textContent = `${recent24h.length} sur 24h`;
+      document.getElementById("recentList").innerHTML = recent24h.length === 0
+        ? `<div class="tx-sub" style="text-align:center; padding:12px;">Aucune saisie sur les dernières 24h.</div>`
+        : recent24h.slice(0, 15).map(t => {
             const timeLabel = formatTxTime(t.created_at);
             const author = (s && t.created_by_user_id === s.user_id && s.role === "OWNER")
               ? "Gérant"
@@ -1413,6 +1433,12 @@
 
     window.addEventListener("online", syncPending);
     bootApp();
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(err => console.error("SW error:", err));
+      });
+    }
   </script>
 </body>
 </html>
