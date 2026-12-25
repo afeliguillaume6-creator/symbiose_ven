@@ -444,7 +444,7 @@
 
       <div class="auth-links" id="authLinks">
         <button class="auth-link" id="toggleModeBtn" onclick="toggleAuthMode()">Créer mon compte</button>
-        <button class="auth-link" onclick="showToast('Contactez le gérant ou réinitialisez via Supabase')">Mot de passe oublié ?</button>
+        <button class="auth-link" onclick="handleForgotPassword()">Mot de passe oublié ?</button>
       </div>
     </div>
   </div>
@@ -831,6 +831,33 @@
         showAuthError("Erreur réseau. Vérifiez votre connexion.");
       } finally {
         btn.disabled = false;
+      }
+    }
+
+    async function handleForgotPassword() {
+      showAuthError("");
+      const email = document.getElementById("authEmail").value.trim();
+      if (!email) {
+        showAuthError("Saisissez d'abord votre e-mail pour recevoir le lien de réinitialisation.");
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/auth/v1/recover`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": SUPABASE_PUBLISHABLE_KEY
+          },
+          body: JSON.stringify({ email })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showAuthError(data.msg || data.error_description || "Impossible d'envoyer l'e-mail.");
+          return;
+        }
+        showToast("E-mail de réinitialisation envoyé ! Vérifiez votre boîte mail.");
+      } catch {
+        showAuthError("Erreur réseau. Vérifiez votre connexion.");
       }
     }
 
